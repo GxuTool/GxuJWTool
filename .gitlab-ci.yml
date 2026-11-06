@@ -6,8 +6,6 @@ variables:
     GIT_DEPTH: "0"
     PNPM_STORE_DIR: "$CI_PROJECT_DIR/.pnpm-store"
     NPM_CONFIG_USERCONFIG: "$CI_PROJECT_DIR/.ci-npmrc"
-    NPM_CONFIG_CACHE: "$CI_PROJECT_DIR/.npm-cache"
-    MIRRORACE_CONFIG: "$CI_PROJECT_DIR/mirrors.json"
 
 workflow:
     rules:
@@ -23,9 +21,7 @@ default:
         - corepack enable
         - corepack prepare pnpm@10.33.0 --activate
         - pnpm config set store-dir "$PNPM_STORE_DIR"
-        - pnpm config set registry https://registry.npmmirror.com/
         - pnpm install --frozen-lockfile
-        - npx mirrorace -c "$MIRRORACE_CONFIG" pnpm install --frozen-lockfile
     cache:
         key:
             files:
@@ -35,6 +31,8 @@ default:
 
 # MR 阶段只构建和校验，不碰 COS 写接口
 verify_beta_ota:
+    tags:
+        - deploy
     stage: verify
     interruptible: true
     rules:
@@ -43,6 +41,8 @@ verify_beta_ota:
         - node scripts/ci/publish-ota.mjs --channel beta --dry-run --base "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
 
 verify_ota:
+    tags:
+        - deploy
     stage: verify
     interruptible: true
     rules:
@@ -52,6 +52,8 @@ verify_ota:
 
 # 合并后发布。首次验证先保留 when: manual，确认无误后删除该行即自动发布。
 publish_beta_ota:
+    tags:
+        - deploy
     stage: publish
     resource_group: gxu-cos-publish
     when: manual
@@ -64,6 +66,8 @@ publish_beta_ota:
         - node scripts/ci/publish-ota.mjs --channel beta --create-release
 
 publish_ota:
+    tags:
+        - deploy
     stage: publish
     resource_group: gxu-cos-publish
     when: manual
