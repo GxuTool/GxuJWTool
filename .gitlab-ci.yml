@@ -6,6 +6,8 @@ variables:
     GIT_DEPTH: "0"
     PNPM_STORE_DIR: "$CI_PROJECT_DIR/.pnpm-store"
     NPM_CONFIG_USERCONFIG: "$CI_PROJECT_DIR/.ci-npmrc"
+    NPM_CONFIG_CACHE: "$CI_PROJECT_DIR/.npm-cache"
+    MIRRORACE_CONFIG: "$CI_PROJECT_DIR/mirrors.json"
 
 workflow:
     rules:
@@ -23,6 +25,7 @@ default:
         - pnpm config set store-dir "$PNPM_STORE_DIR"
         - pnpm config set registry https://registry.npmmirror.com/
         - pnpm install --frozen-lockfile
+        - npx mirrorace -c "$MIRRORACE_CONFIG" pnpm install --frozen-lockfile
     cache:
         key:
             files:
