@@ -22,13 +22,14 @@ export const useScheduleCardData = (year: number, term: number) => {
 
     const scope: ScheduleScope | null =
         account?.username && year > 0 && term ? {username: account.username, year, term} : null;
-    const {startDay, weekCount, ready, year: startYear, term: startTerm} = useStartDay(year, term);
+
+    const {startDay, weekCount} = useStartDay(year, term);
+
     const customOwner = hydrating ? null : account?.username ? `jw:${account.username}` : "local";
     const customEvents = useCustomEvents(customOwner);
-    const termReady = ready && startYear === year && startTerm === term;
     const customItems = useMemo(
-        () => expandCustomEvents(customEvents.events, year, term, termReady ? weekCount : 0),
-        [customEvents.events, termReady, year, term, weekCount],
+        () => expandCustomEvents(customEvents.events, year, term, weekCount),
+        [customEvents.events, year, term, weekCount],
     );
     const holidayItems = useHoliday(startDay, weekCount);
 
@@ -36,10 +37,7 @@ export const useScheduleCardData = (year: number, term: number) => {
     const examQuery = useExamInfo(scope);
     const {records, refresh: attendanceRefresh, loading: attendanceLoading} = useRecord(scope);
     const practiceList = scheduleQuery.schedule?.practiceList;
-    const attendanceItems = useMemo(
-        () => termReady ? normalizeAttendanceRecords(records, startDay) : [],
-        [records, startDay, termReady],
-    );
+    const attendanceItems = useMemo(() => normalizeAttendanceRecords(records, startDay), [records, startDay]);
 
     const courseItem = useMemo(() => {
         if (!scheduleQuery.schedule) return [];
@@ -59,9 +57,8 @@ export const useScheduleCardData = (year: number, term: number) => {
         holidayItems,
         examInfo: examQuery.examInfo,
         practiceList,
-        startYear,
-        startTerm,
-        ready,
+        year,
+        term,
         startDay,
         refresh,
         refreshing,
@@ -69,6 +66,5 @@ export const useScheduleCardData = (year: number, term: number) => {
         customItems,
         customOwner,
         weekCount,
-        termReady,
     };
 };

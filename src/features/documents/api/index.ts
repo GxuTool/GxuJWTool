@@ -11,7 +11,7 @@ import {
 export const oaHttp = axios.create({
     baseURL: "https://oa.gxu.edu.cn/api/gxuoa",
     headers: {
-        "Content-Type": "application/json",
+        "Content-Type": "application/json; charset=utf-8",
     },
 });
 
@@ -21,6 +21,7 @@ oaHttp.interceptors.request.use(async config => {
     const token = await userMgr.wjxt.getToken();
     if (token) {
         config.headers.Authorization = `Bearer ${token}`;
+        config.headers.Cookie = `token=${token}`;
     }
     return config;
 });
@@ -39,7 +40,7 @@ oaHttp.interceptors.response.use(
         const loginRes = await axios.post<FileSystemApiRes<LoginResult>>(
             "https://oa.gxu.edu.cn/api/gxuoaAuth/gxuoa/auth/login",
             {Account: account.username, Password: account.password},
-            {headers: {"Content-Type": "application/json"}},
+            {headers: {"Content-Type": "application/json; charset=utf-8"}},
         );
         if (loginRes.data.code !== 200) return Promise.reject(error);
 
@@ -47,6 +48,7 @@ oaHttp.interceptors.response.use(
         await userMgr.wjxt.storeToken(accessToken);
 
         config.headers.Authorization = `Bearer ${accessToken}`;
+        config.headers.Cookie = `token=${accessToken}`;
         return oaHttp(config);
     },
 );
@@ -111,8 +113,9 @@ export const index = {
         try {
             const res = await oaHttp.get<FileSystemApiRes<FileItem>>("/wenjian/detail", {
                 params: {
+                    _wv: "20250701-2200",
                     id: fileId,
-                    Admin: false,
+                    isAdmin: false,
                 },
             });
             return res.data;
@@ -144,3 +147,4 @@ export const index = {
         return res.data;
     }
 };
+

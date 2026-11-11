@@ -12,11 +12,13 @@ import Clipboard from "@react-native-clipboard/clipboard";
 import {Pos} from "@/js/pos.ts";
 import {DetailActionButton, DetailRow} from "@/features/courseSchedule/components/sheets/DetailRow.tsx";
 import {CourseExamCard} from "@/features/courseSchedule/components/sheets/CourseExamCard.tsx";
+import {CourseRescheduleDetails} from "./CourseRescheduleDetails";
 
 interface Props extends ViewProps {
     course: CourseClass | AdapterTheoryItem;
     examInfo?: ExamWithMeta[];
     onExamPress?: (exam: ExamWithMeta) => void;
+    rescheduleClassId?: string;
 }
 
 function resolveSportsCollegeMapKeyword(location: string): string | null {
@@ -32,7 +34,7 @@ function resolveSportsCollegeMapKeyword(location: string): string | null {
     return null;
 }
 
-export function CourseDetailSheet(props: Props) {
+export function CourseDetailSheet({rescheduleClassId, ...props}: Props) {
     const [visible, setVisible] = useState(false);
 
     const {theme} = useTheme();
@@ -80,6 +82,9 @@ export function CourseDetailSheet(props: Props) {
                             </UnText>
                         </Flex>
                     </Flex>
+                    {rescheduleClassId && (
+                        <CourseRescheduleDetails key={rescheduleClassId} classId={rescheduleClassId} />
+                    )}
                     {props.examInfo && props.examInfo.length > 0 && (
                         <Flex justify="flex-start" align={"flex-start"} direction="column" gap={6}>
                             <UnText size={20} style={{fontWeight: "bold", marginTop: 8}}>

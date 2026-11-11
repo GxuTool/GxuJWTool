@@ -1,10 +1,12 @@
 import {store} from "@/core/store.ts";
 import {Account} from "@/core/auth/auth.type.ts";
+import {mmkv} from "@/store/mmkv.ts";
 
 export const userMgr = {
     // 教务系统相关
     jw: {
         storeAccount: (username: string, password: string) => {
+            mmkv.set("userAccount", {username, password});
             return store.save({
                 key: "userAccount",
                 data: {
@@ -13,6 +15,9 @@ export const userMgr = {
                 },
             });
         },
+        /**
+         * @deprecated 应该使用 getAccountSync 同步地获取数据
+         */
         getAccount: async () => {
             try {
                 return await store.load<Account>({
@@ -22,6 +27,9 @@ export const userMgr = {
                 console.warn(e);
                 return null;
             }
+        },
+        getAccountSync: (): Account | null => {
+            return mmkv.getObject<Account>("userAccount") ?? null;
         },
     },
     // 认证系统相关
@@ -99,7 +107,7 @@ export const userMgr = {
             });
         },
 
-        /** 获取 OA 的 accessToken，过期时可用 refreshToken 换新 */
+        /** 获取 OA 的 token */
         getToken: async () => {
             try {
                 return await store.load<string>({

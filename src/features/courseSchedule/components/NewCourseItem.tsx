@@ -17,9 +17,10 @@ interface NewCourseItemProps {
     item: ScheduleTableItem;
     onPress?: (item: ScheduleTableItem) => void;
     conflictCount?: number;
+    isRescheduled?: boolean;
 }
 
-export const NewCourseItem = memo(({item, onPress, conflictCount}: NewCourseItemProps) => {
+export const NewCourseItem = memo(({item, onPress, conflictCount, isRescheduled}: NewCourseItemProps) => {
     const {store} = useCourseData();
     const timeSpanHeight = store(s => s.theme.timeSpanHeight);
     const courseItemMargin = store(s => s.theme.courseItemMargin);
@@ -103,8 +104,8 @@ export const NewCourseItem = memo(({item, onPress, conflictCount}: NewCourseItem
                             state={item.status ?? AST.AttendanceState.NotStarted}
                         />
                     )}
-                    {item.isShift && (
-                        <Text style={{color: theme.colors.warning, fontSize: 10, fontWeight: "bold"}}>(调) </Text>
+                    {(item.isShift || isRescheduled) && (
+                        <Text style={styles.text}>{isRescheduled ? "（调）" : "(调) "}</Text>
                     )}
                     {item.title}
                 </Text>

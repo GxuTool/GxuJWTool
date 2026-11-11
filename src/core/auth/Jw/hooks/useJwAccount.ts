@@ -1,17 +1,28 @@
 import {useCallback, useEffect, useRef, useState, useSyncExternalStore} from "react";
 import {JwMachine} from "@/core/auth/Jw/JwMachine.ts";
 import type {Account} from "@/core/auth/auth.type";
+import {userMgr} from "@/js/mgr/user.ts";
 
 export function useJwAccount() {
     const authState = useSyncExternalStore(JwMachine.subscribe, JwMachine.getState);
-    const [savedAccount, setSavedAccount] = useState<{state: typeof authState; account: Account | null} | null>(null);
-    const [username, setUsername] = useState("");
-    const [password, setPassword] = useState("");
-    const [hydrating, setHydrating] = useState(true);
+
+    const syncAccount = userMgr.jw.getAccountSync();
+
+    const [savedAccount, setSavedAccount] = useState<{state: typeof authState; account: Account | null} | null>(
+        syncAccount ? {state: JwMachine.getState(), account: syncAccount} : null,
+    );
+    const [username, setUsername] = useState(syncAccount?.username ?? "");
+    const [password, setPassword] = useState(syncAccount?.password ?? "");
+    const [hydrating, setHydrating] = useState(!syncAccount);
     const mountedRef = useRef(true);
 
     useEffect(() => {
         mountedRef.current = true;
+
+        if (syncAccount) {
+            return;
+        }
+
         let active = true;
         const state = JwMachine.getState();
         (async () => {
@@ -20,6 +31,7 @@ export function useJwAccount() {
                 if (!active) return;
                 setSavedAccount({state, account});
                 if (account) {
+                    userMgr.jw.storeAccount(account.username, account.password);
                     setUsername(account.username ?? "");
                     setPassword(account.password ?? "");
                 }

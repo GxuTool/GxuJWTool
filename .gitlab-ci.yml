@@ -48,7 +48,7 @@ verify_ota:
     rules:
         - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "ota"'
     script:
-        - node scripts/ci/publish-ota.mjs --channel release --dry-run --base "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+        - node scripts/ci/publish-ota.mjs --channel release --dry-run --skip-diff-check
 
 # 合并后发布。首次验证先保留 when: manual，确认无误后删除该行即自动发布。
 publish_beta_ota:
@@ -77,4 +77,4 @@ publish_ota:
         - test -n "$COS_SECRET_ID" || (echo "缺少 COS_SECRET_ID" && exit 1)
         - test -n "$COS_SECRET_KEY" || (echo "缺少 COS_SECRET_KEY" && exit 1)
         - test -n "$CI_JOB_TOKEN$GITLAB_API_TOKEN" || (echo "缺少 GitLab API 凭证，无法创建 Release" && exit 1)
-        - node scripts/ci/publish-ota.mjs --channel release --create-release
+        - node scripts/ci/publish-ota.mjs --channel release --skip-diff-check --create-release

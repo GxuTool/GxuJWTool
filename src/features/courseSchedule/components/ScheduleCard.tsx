@@ -66,7 +66,6 @@ export function ScheduleCard() {
         examInfo,
         practiceList,
         startDay,
-        ready,
         holidayItems,
         refresh,
         refreshing,
@@ -182,7 +181,7 @@ export function ScheduleCard() {
                 </Flex>
             </Flex>
             <Divider />
-            <NextEventBanner items={allScheduleEvents} startDay={startDay} ready={ready} />
+            <NextEventBanner items={allScheduleEvents} startDay={startDay} ready={true} />
             <TimeScheduleView
                 showDate
                 showTimeSpanHighlight

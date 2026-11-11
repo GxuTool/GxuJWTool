@@ -5,7 +5,7 @@ import path from "node:path";
 import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {putObject} from "./cos.mjs";
-import {hasGitLabApi, gitLabRequest} from "./gitlab.mjs";
+import {gitLabRequest, hasGitLabApi} from "./gitlab.mjs";
 import {createOrUpdateOtaRelease, otaReleaseTag} from "./gitlab-release.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -241,7 +241,6 @@ function checkChangedFiles() {
         console.warn(`[OTA] 无法计算 diff（${base}），跳过检查: ${error.message}`);
         return;
     }
-
     const blocked = changed.filter(file => BLOCKED_PATH_PATTERNS.some(pattern => pattern.test(file)));
     if (blocked.length) {
         throw new Error(

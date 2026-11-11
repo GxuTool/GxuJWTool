@@ -29,7 +29,7 @@ function App(): React.JSX.Element {
     // 应用初始化
     useEffect(() => {
         // 非 DB、不阻塞首屏：与 DB 初始化并行，各自失败不影响别处
-        // safe(openAppEvent(), "openAppEvent");
+        safe(openAppEvent(), "openAppEvent");
         safe(cleanStaleOTA().then(() => checkOTA()), "checkOTA");
         safe(ensureStartDay(),"ensureStartDay");
         (async () => {

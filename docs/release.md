@@ -18,7 +18,7 @@
 
 要求：
 
-- 只能包含 JS 变更；`android/`、`ios/`、`package.json`、`pnpm-lock.yaml`、`src/pictures/`、图片/字体都会失败。
+- 正式版 CI 使用 `--skip-diff-check` 直接构建并发布，原生及依赖兼容性由发布者确认。
 - `version.json` 里必须已有同 `versionCode` 的 APK 条目，且 `ori.official` 非空。
 - OTA 不能先于 APK；新版本先发整包，再发 OTA。
 

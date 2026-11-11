@@ -1,4 +1,4 @@
-import {useMemo} from "react";
+import {useMemo, useRef} from "react";
 import moment from "moment";
 import {ScheduleTableItem, TimeScheduleItemData} from "@/features/courseSchedule/type/schedule.ts";
 import {NewCourseItem} from "@/features/courseSchedule/components/NewCourseItem.tsx";
@@ -10,6 +10,7 @@ import {normalizeExam} from "@/features/courseSchedule/utils/normalizeExam.ts";
 import {HolidayRange} from "@/features/courseSchedule/hooks/detail/useHoliday.ts";
 import {HolidayItem} from "@/features/courseSchedule/components/HolidayItem.tsx";
 import type {CustomEventOccurrence} from "../type/customEvent";
+import {NewExamItem} from "@/features/courseSchedule/components/NewExamItem.tsx";
 
 interface TimelineSource {
     courses: ScheduleTableItem[];
@@ -34,11 +35,16 @@ export function useTimelineLayers(
     const {courses, holidays, exams, startDay, customItems} = source;
     const {onCoursePress, onExamPress, onConflictPress, onCustomEventPress} = action;
 
+    const actionRef = useRef(action);
+    actionRef.current = action;
+
+    const startDayTime = startDay?.valueOf() ?? null;
+
     // 1. 考试数据标准化（转换为带有网格时段的项）
     const examItems = useMemo(() => {
         if (!exams || !startDay) return [];
         return normalizeExam(exams, startDay);
-    }, [exams, startDay]);
+    }, [exams, startDayTime]);
 
     return useMemo(() => {
         const layers: TimeScheduleItemData<ScheduleTableItem>[] = [];
@@ -62,7 +68,13 @@ export function useTimelineLayers(
                 needShift: true,
                 showPreShiftItems: true,
                 isItemShow: (item, _day, week) => item.week === week && item.day === _day.isoWeekday(),
-                itemRender: item => <NewCourseItem item={item} onPress={() => onCoursePress(item)} />,
+                itemRender: item => (
+                    <NewCourseItem
+                        item={item}
+                        isRescheduled={item.raw.isRescheduled}
+                        onPress={() => actionRef.current.onCoursePress(item)}
+                    />
+                ),
                 isItemStack: (a, b) => a.begin <= b.end && b.begin <= a.end,
                 stackRender: (items, day, _week, timeRange) => {
                     const parsedCourses = items.filter(i => i.raw).map(i => new CourseClass(i.raw));
@@ -80,7 +92,8 @@ export function useTimelineLayers(
                             course={parsedCourses}
                             activeCourse={activeKey}
                             timeRange={timeRange}
-                            onPress={c => onConflictPress(c, day)}
+                            showReschedule
+                            onPress={c => actionRef.current.onConflictPress(c, day)}
                         />
                     );
                 },
@@ -94,7 +107,9 @@ export function useTimelineLayers(
                 avoidOverlap: true,
                 needShift: false, // 考试通常固定在特定日历日，不受普通调课影响
                 isItemShow: (item, _day, week) => item.week === week && item.day === _day.isoWeekday(),
-                itemRender: item => <NewCourseItem item={item} onPress={() => item.raw && onExamPress(item.raw)} />,
+                itemRender: item => (
+                    <NewExamItem item={item} onPress={() => item.raw && actionRef.current.onExamPress(item.raw)} />
+                ),
             });
         }
 
@@ -107,7 +122,7 @@ export function useTimelineLayers(
                 itemRender: item => (
                     <NewCourseItem
                         item={item}
-                        onPress={() => onCustomEventPress((item as CustomEventOccurrence).eventId)}
+                        onPress={() => actionRef.current.onCustomEventPress((item as CustomEventOccurrence).eventId)}
                     />
                 ),
             });
@@ -118,10 +133,6 @@ export function useTimelineLayers(
         holidays,
         examItems,
         customItems,
-        onCoursePress,
-        onExamPress,
-        onConflictPress,
-        onCustomEventPress,
         conflictStore,
     ]);
 }

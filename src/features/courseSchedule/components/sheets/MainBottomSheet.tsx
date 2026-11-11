@@ -8,6 +8,7 @@ import {ExamWithMeta} from "@/features/examInfo/type/exam.types.ts";
 import {CourseDetailSheet} from "@/features/courseSchedule/components/sheets/CourseDetailSheet.tsx";
 import {ConflictCourseSheet} from "@/features/courseSchedule/components/ConflictCourseList.tsx";
 import {CustomEventsSheet} from "./CustomEventsSheet";
+import {ExamSheet} from "./ExamSheet";
 import type {useCustomEvents} from "../../hooks/useCustomEvents";
 
 interface Props {
@@ -37,13 +38,14 @@ export const MainBottomSheet = ({
     }, [sheet, examInfo]);
 
     const isVisible = sheet.type !== "closed";
+    const closeSheet = () => {
+        if (!customEvents.saving) setSheet({type: "closed"});
+    };
     return (
         <UnBottomSheet
             isVisible={isVisible}
-            onBackdropPress={() => {
-                if (!customEvents.saving) setSheet({type: "closed"});
-            }}
-            containerStyle={{padding: "5%"}}>
+            onBackdropPress={closeSheet}
+            containerStyle={{padding: "5%", paddingTop: sheet.type === "examDetail" ? 4 : "5%"}}>
             {sheet.type === "menu" && <MenuSheet setSheet={setSheet} />}
             {sheet.type === "setting" && <SettingSheet pageViewRest={pageViewRest} />}
             {sheet.type === "customEvents" && (
@@ -56,7 +58,12 @@ export const MainBottomSheet = ({
                 />
             )}
             {sheet.type === "courseDetail" && sheet.course && (
-                <CourseDetailSheet course={sheet.course} examInfo={courseExams} />
+                <CourseDetailSheet
+                    course={sheet.course}
+                    examInfo={courseExams}
+                    onExamPress={exam => setSheet({type: "examDetail", exam})}
+                    rescheduleClassId={sheet.course.isRescheduled ? sheet.course.classId : undefined}
+                />
             )}
             {sheet.type === "courseConflict" && (
                 <ConflictCourseSheet
@@ -70,6 +77,7 @@ export const MainBottomSheet = ({
                     }}
                 />
             )}
+            {sheet.type === "examDetail" && <ExamSheet exam={sheet.exam} onClose={closeSheet} />}
             {/*{sheet.type === "share" && (*/}
             {/*    <ScheduleShareSheet*/}
             {/*        week={pageViewRest.activePage + 1}*/}
