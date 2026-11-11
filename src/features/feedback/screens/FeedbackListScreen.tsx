@@ -1,27 +1,55 @@
-import {useCallback, useEffect, useState} from "react";
+import {useCallback, useEffect, useRef, useState} from "react";
 import {ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View} from "react-native";
 import {useNavigation} from "@react-navigation/native";
 import {feedbackApi} from "@/features/backend/api/feedback.ts";
-import {FeedbackItemVM} from "@/features/backend/api/feedbackSchema.ts";
-import {userMgr} from "@/js/mgr/user.ts";
+import {PublicFeedbackItemVM} from "@/features/backend/api/feedbackSchema.ts";
 import dayjs from "dayjs";
+
+const PAGE_SIZE = 10;
 
 export function FeedbackListScreen() {
     const navigation = useNavigation<any>();
-    const [list, setList] = useState<FeedbackItemVM[]>([]); // 列表数据
+    const [list, setList] = useState<PublicFeedbackItemVM[]>([]); // 列表数据
     const [loading, setLoading] = useState(true); // 首次加载中
     const [refreshing, setRefreshing] = useState(false); // 下拉刷新中
+    const [loadingMore, setLoadingMore] = useState(false); // 上拉加载中
 
-    // 拉取"我的反馈列表"
+    // 页码和"是否还有下一页"用 ref：它们只参与逻辑判断，不需要触发渲染
+    const pageRef = useRef(1);
+    const hasMoreRef = useRef(true);
+    const loadingMoreRef = useRef(false);
+
+    // 拉取第一页；下拉刷新也走这里，顺便把页码和 hasMore 复位
     const loadList = useCallback(async () => {
-        const account = await userMgr.jw.getAccount();
-        if (!account?.username) {
-            setList([]);
-            return;
+        try {
+            const res = await feedbackApi.getPublicList(1, PAGE_SIZE);
+            pageRef.current = 1;
+            hasMoreRef.current = res.hasMore;
+            setList(res.list);
+        } catch (e: any) {
+            console.warn("获取反馈列表失败:", e?.message);
         }
-        const data = await feedbackApi.getMyList(account.username);
-        setList(data);
     }, []);
+
+    // 上拉加载下一页
+    const loadMore = useCallback(async () => {
+        if (loadingMoreRef.current || refreshing || !hasMoreRef.current) return;
+
+        loadingMoreRef.current = true;
+        setLoadingMore(true);
+        try {
+            const next = pageRef.current + 1;
+            const res = await feedbackApi.getPublicList(next, PAGE_SIZE);
+            pageRef.current = next;
+            hasMoreRef.current = res.hasMore;
+            setList(prev => [...prev, ...res.list]);
+        } catch (e: any) {
+            console.warn("加载更多反馈失败:", e?.message);
+        } finally {
+            loadingMoreRef.current = false;
+            setLoadingMore(false);
+        }
+    }, [refreshing]);
 
     // 页面首次出现时拉一次
     useEffect(() => {
@@ -50,7 +78,10 @@ export function FeedbackListScreen() {
             keyExtractor={item => String(item.id)}
             contentContainerStyle={{padding: 16}}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-            ListEmptyComponent={<Text style={{textAlign: "center", color: "#999", marginTop: 40}}>暂无提交的反馈</Text>}
+            onEndReached={loadMore}
+            onEndReachedThreshold={0.3}
+            ListFooterComponent={loadingMore ? <ActivityIndicator style={{marginVertical: 12}} /> : null}
+            ListEmptyComponent={<Text style={{textAlign: "center", color: "#999", marginTop: 40}}>暂无反馈</Text>}
             renderItem={({item}) => (
                 <Pressable
                     onPress={() => navigation.navigate("feedbackDetail", {item})}

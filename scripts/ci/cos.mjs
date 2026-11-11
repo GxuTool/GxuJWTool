@@ -32,10 +32,10 @@ function cosConfig() {
 }
 
 /**
- * 生成腾讯云 COS 的预签名 PUT 地址。
+ * 生成腾讯云 COS 源站的预签名地址。
  * 只签名 host，Content-Type / Cache-Control 作为未签名头发送。
  */
-function presignedPutUrl(key, expires = 3600) {
+function presignedUrl(method, key, expires = 3600) {
     const {bucket, region, secretId, secretKey} = cosConfig();
     const host = `${bucket}.cos.${region}.myqcloud.com`;
     const pathname = `/${encodeKey(key)}`;
@@ -46,7 +46,7 @@ function presignedPutUrl(key, expires = 3600) {
     const headerList = "host";
     const headerString = `host=${encodeRfc3986(host)}`;
     const urlParamList = "";
-    const httpString = `put\n${pathname}\n${urlParamList}\n${headerString}\n`;
+    const httpString = `${method.toLowerCase()}\n${pathname}\n${urlParamList}\n${headerString}\n`;
     const stringToSign = `sha1\n${keyTime}\n${sha1(httpString)}\n`;
     const signature = hmacSha1(signKey, stringToSign);
     const query = [
@@ -63,18 +63,26 @@ function presignedPutUrl(key, expires = 3600) {
 }
 
 export async function putObject({key, body, contentType, cacheControl}) {
-    const url = presignedPutUrl(key);
     const headers = {"Content-Type": contentType};
     if (cacheControl) headers["Cache-Control"] = cacheControl;
+    await requestObject("PUT", key, {headers, body});
+}
 
-    const response = await fetch(url, {
-        method: "PUT",
-        headers,
-        body,
-    });
+export async function getObjectJson(key) {
+    const response = await requestObject("GET", key, {headers: {"Cache-Control": "no-cache"}});
+    return response.json();
+}
 
-    if (!response.ok) {
-        const text = await response.text();
-        throw new Error(`PUT ${key} 失败 (${response.status}): ${text.slice(0, 500)}`);
+async function requestObject(method, key, options) {
+    const url = presignedUrl(method, key);
+    let response;
+    try {
+        response = await fetch(url, {...options, method, redirect: "error", signal: AbortSignal.timeout(120_000)});
+    } catch {
+        throw new Error(`${method} ${key} 请求失败或超时`);
     }
+    if (!response.ok) {
+        throw new Error(`${method} ${key} 失败 (${response.status} ${response.statusText})`);
+    }
+    return response;
 }

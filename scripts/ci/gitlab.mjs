@@ -3,7 +3,7 @@ const API_URL_KEYS = ["CI_API_V4_URL", "GITLAB_API_URL"];
 export function hasGitLabApi() {
     const apiUrl = API_URL_KEYS.map(key => process.env[key]).find(Boolean);
     const projectId = process.env.CI_PROJECT_ID ?? process.env.GITLAB_PROJECT_ID;
-    const token = process.env.GITLAB_API_TOKEN ?? process.env.CI_JOB_TOKEN;
+    const token = process.env.GITLAB_API_TOKEN || process.env.CI_JOB_TOKEN;
     return Boolean(apiUrl && projectId && token);
 }
 

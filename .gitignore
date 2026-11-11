@@ -44,6 +44,8 @@ dist/
 
 # CI 临时 npm 配置（含 token）
 /.ci-npmrc
+/.pnpm-store/
+/.metro-cache/
 
 # fastlane
 #

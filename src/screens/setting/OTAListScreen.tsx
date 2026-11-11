@@ -7,8 +7,9 @@ import {UnCard, UnPressable} from "@/components/un-ui";
 import {Color} from "@/shared/color.ts";
 import {useUserConfig} from "@/hooks/useUserConfig.ts";
 import PackageJSON from "@/../package.json";
-import {ChannelList, VersionRes, Version, OtaItem} from "@/components/UpdateCard";
+import {ChannelList, OtaItem, Version, VersionRes} from "@/components/UpdateCard";
 import {getCurrentOTAVersionCode} from "@/core/ota";
+import {otaChannel} from "@/core/otaChannel";
 
 const CHANNEL_LABELS: Record<ChannelList, string> = {
     [ChannelList.beta]: "Beta 渠道",
@@ -22,11 +23,9 @@ function OtaCard({ota, isCurrent}: {ota: OtaItem; isCurrent: boolean}) {
 
     const styles = StyleSheet.create({
         card: {
-            backgroundColor: Color(theme.colors.background)
-                .setAlpha(
-                    0.05 + ((theme.mode === "dark" ? 0.6 : 0.7) * bgOpacity) / 100,
-                )
-                .rgbaString,
+            backgroundColor: Color(theme.colors.background).setAlpha(
+                0.05 + ((theme.mode === "dark" ? 0.6 : 0.7) * bgOpacity) / 100,
+            ).rgbaString,
             borderColor: Color.mix(theme.colors.primary, theme.colors.background, 0.7).rgbaString,
             borderRadius: 5,
             marginHorizontal: 5,
@@ -97,10 +96,8 @@ export function OTAListScreen() {
     });
     const [currentVersionCode] = useState(() => getCurrentOTAVersionCode());
 
-    const isBeta = PackageJSON.version.indexOf("beta") > -1;
-    const [tab, setTab] = useState<ChannelList>(
-        isBeta ? ChannelList.beta : ChannelList.release,
-    );
+    const isBeta = otaChannel === "beta";
+    const [tab, setTab] = useState<ChannelList>(isBeta ? ChannelList.beta : ChannelList.release);
 
     const fetchData = useCallback(async () => {
         setLoading(true);
@@ -141,9 +138,9 @@ export function OTAListScreen() {
 
     const entries = useMemo(() => allEntries[tab], [allEntries, tab]);
 
-    const tabBgColor = Color(theme.colors.background)
-        .setAlpha(((theme.mode === "dark" ? 0.7 : 0.9) * bgOpacity) / 100)
-        .rgbaString;
+    const tabBgColor = Color(theme.colors.background).setAlpha(
+        ((theme.mode === "dark" ? 0.7 : 0.9) * bgOpacity) / 100,
+    ).rgbaString;
 
     if (loading) {
         return (
@@ -175,9 +172,7 @@ export function OTAListScreen() {
             data={entries}
             keyExtractor={(item, index) => `${item.ota.versionCode}-${index}`}
             contentContainerStyle={{padding: "5%"}}
-            renderItem={({item}) => (
-                <OtaCard ota={item.ota} isCurrent={item.ota.versionCode === currentVersionCode} />
-            )}
+            renderItem={({item}) => <OtaCard ota={item.ota} isCurrent={item.ota.versionCode === currentVersionCode} />}
             ListHeaderComponent={
                 isBeta ? (
                     <View style={tabStyles.tabBar}>
@@ -191,10 +186,7 @@ export function OTAListScreen() {
                                     {backgroundColor: tab === channel ? theme.colors.primary : tabBgColor},
                                 ]}>
                                 <Text
-                                    style={[
-                                        tabStyles.tabText,
-                                        {color: tab === channel ? "#fff" : theme.colors.grey3},
-                                    ]}>
+                                    style={[tabStyles.tabText, {color: tab === channel ? "#fff" : theme.colors.grey3}]}>
                                     {CHANNEL_LABELS[channel]}
                                 </Text>
                             </UnPressable>

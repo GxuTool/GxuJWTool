@@ -37,7 +37,7 @@ export function FeedbackView() {
                 <Text
                     onPress={() => navigation.navigate("feedbackList")}
                     style={{color: "#1677ff", fontSize: 15, marginRight: 4}}>
-                    我的反馈
+                    反馈
                 </Text>
             ),
         });

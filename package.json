@@ -1,6 +1,6 @@
 {
     "name": "gxu_tool_app",
-    "version": "2.2.0 beta",
+    "version": "2.2.0",
     "versionCode": 20200,
     "versionJsonUrl": "https://file.unde.site/GxuToolApp/version.json",
     "private": true,
@@ -13,7 +13,7 @@
         "check-dependencies": "rnx-align-deps",
         "fix-dependencies": "rnx-align-deps --write",
         "pull-db": "powershell -ExecutionPolicy Bypass -File ./scripts/pull-db.ps1",
-        "build-ota": "react-native bundle --platform android --dev false --entry-file index.js --bundle-output dist/index.android.bundle && npx tsx scripts/gen-ota-info.ts"
+        "build-ota": "node scripts/ci/publish-ota.mjs --dry-run"
     },
     "dependencies": {
         "@gxutool/adapters": "https://gitlab.unde.site/api/v4/projects/86/packages/npm/@gxutool/adapters/-/@gxutool/adapters-1.1.1.tgz",

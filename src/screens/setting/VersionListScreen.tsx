@@ -4,6 +4,7 @@ import {Button, LinearProgress, Text, useTheme} from "@rneui/themed";
 import axios from "axios";
 import {Color} from "@/shared/color.ts";
 import PackageJSON from "@/../package.json";
+import {otaChannel} from "@/core/otaChannel";
 import {useUserConfig} from "@/hooks/useUserConfig.ts";
 import {useDownloadApk} from "@/hooks/useDownloadApk";
 import {UnCard, UnPressable} from "@/components/un-ui";
@@ -21,10 +22,9 @@ function VersionCard({version}: {version: Version}) {
 
     const style = StyleSheet.create({
         card: {
-            backgroundColor: Color(theme.colors.background)
-                .setAlpha(
-                    0.05 + ((theme.mode === "dark" ? 0.6 : 0.7) * store(s => s.theme.bgOpacity)) / 100,
-                ).rgbaString,
+            backgroundColor: Color(theme.colors.background).setAlpha(
+                0.05 + ((theme.mode === "dark" ? 0.6 : 0.7) * store(s => s.theme.bgOpacity)) / 100,
+            ).rgbaString,
             borderColor: Color.mix(theme.colors.primary, theme.colors.background, 0.7).rgbaString,
             borderRadius: 5,
             marginHorizontal: 5,
@@ -73,18 +73,14 @@ export function VersionListScreen() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const isBeta = PackageJSON.version.indexOf("beta") > -1;
-    const [tab, setTab] = useState<ChannelList>(
-        isBeta ? ChannelList.beta : ChannelList.release,
-    );
+    const isBeta = otaChannel === "beta";
+    const [tab, setTab] = useState<ChannelList>(isBeta ? ChannelList.beta : ChannelList.release);
 
     const fetchVersions = useCallback(async () => {
         setLoading(true);
         setError(null);
         try {
-            const {data} = await axios.get<VersionRes>(
-                `${PackageJSON.versionJsonUrl}?_=${Date.now()}`,
-            );
+            const {data} = await axios.get<VersionRes>(`${PackageJSON.versionJsonUrl}?_=${Date.now()}`);
             setAllData(data);
             if (!isBeta || (data.release?.length && !data.beta?.length)) {
                 setTab(ChannelList.release);
@@ -104,9 +100,9 @@ export function VersionListScreen() {
     const versions = useMemo(() => allData?.[tab] ?? [], [allData, tab]);
 
     const bgOpacity = store(s => s.theme.bgOpacity);
-    const tabBgColor = Color(theme.colors.background)
-        .setAlpha(((theme.mode === "dark" ? 0.7 : 0.9) * bgOpacity) / 100)
-        .rgbaString;
+    const tabBgColor = Color(theme.colors.background).setAlpha(
+        ((theme.mode === "dark" ? 0.7 : 0.9) * bgOpacity) / 100,
+    ).rgbaString;
 
     const style = StyleSheet.create({
         tabBar: {
@@ -178,15 +174,8 @@ export function VersionListScreen() {
                             <UnPressable
                                 key={channel}
                                 onPress={() => setTab(channel)}
-                                style={[
-                                    style.tab,
-                                    tab === channel ? style.tabActive : style.tabInactive,
-                                ]}>
-                                <Text
-                                    style={[
-                                        style.tabText,
-                                        {color: tab === channel ? "#fff" : theme.colors.grey3},
-                                    ]}>
+                                style={[style.tab, tab === channel ? style.tabActive : style.tabInactive]}>
+                                <Text style={[style.tabText, {color: tab === channel ? "#fff" : theme.colors.grey3}]}>
                                     {CHANNEL_LABELS[channel]}
                                 </Text>
                             </UnPressable>

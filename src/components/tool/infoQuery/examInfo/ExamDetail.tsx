@@ -6,7 +6,7 @@ import React, {useState} from "react";
 import {Color} from "@/shared/color.ts";
 import {useUserConfig} from "@/hooks/useUserConfig.ts";
 import {Icon, UnJsonEditor, UnPressable, UnText} from "@/components/un-ui";
-import {Pos} from "@/js/pos.ts";
+import {useMapNavigation} from "@/features/map/hooks/useMapNavigation.ts";
 import {parseExamTime} from "@/features/examInfo/utils/timeParser.ts";
 import moment from "moment";
 import {ExamWithMeta} from "@/features/examInfo/type/exam.types.ts";
@@ -109,6 +109,7 @@ function ExamPropItem(props: {
     valueRender?: (value: string) => React.ReactNode;
 }) {
     const {theme} = useTheme();
+    const {openMap} = useMapNavigation();
 
     const styles = StyleSheet.create({
         card: {
@@ -120,7 +121,7 @@ function ExamPropItem(props: {
     const value = (props.exam[props.prop] ?? "").toString();
     const labelNode =
         props.prop === "classroom" ? (
-            <UnPressable onPress={() => Pos.parseAndSearchInMap(value)}>
+            <UnPressable onPress={() => openMap(value)}>
                 <Flex gap={5} align="center" inline>
                     <UnText weight="bold" size={16}>
                         {props.label}
@@ -138,15 +139,9 @@ function ExamPropItem(props: {
                 {props.label}
             </UnText>
         );
-    const valueNode = props.valueRender ? (
-        props.valueRender(value)
-    ) : (
-        <UnText numberOfLines={4}>{value || "-"}</UnText>
-    );
+    const valueNode = props.valueRender ? props.valueRender(value) : <UnText numberOfLines={4}>{value || "-"}</UnText>;
     return (
-        <UnPressable
-            style={{flex: 1}}
-            onPress={() => copy(value || "-", "复制" + props.label + "成功")}>
+        <UnPressable style={{flex: 1}} onPress={() => copy(value || "-", "复制" + props.label + "成功")}>
             <Flex direction="column" style={styles.card} gap={4} align="flex-start">
                 {labelNode}
                 {valueNode}

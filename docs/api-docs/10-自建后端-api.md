@@ -103,6 +103,16 @@
 - **文件**: `src/features/backend/api/feedback.ts:16`
 - **Params**: `page`, `pageSize`
 
+#### 3.3 获取所有人的反馈（匿名）
+
+- **方法**: `GET`
+- **URL**: `http://api.tool.gxutech.xyz/feedback/public`
+- **文件**: `src/features/backend/api/feedback.ts:21`
+- **Params**: `page`, `pageSize`（最大 50）
+- **鉴权**: 无
+- **范围**: 仅返回 2026-06-18（北京时间）及之后提交的反馈
+- **返回字段**: `id` / `userId`（脱敏，仅保留前两位和后两位，如 `20******01`）/ `type` / `feature` / `content` / `status` / `adminNote` / `createdAt` / `updatedAt`（不含联系方式、设备型号、版本号）
+
 ### 4. 事件埋点
 
 #### 4.1 提交事件

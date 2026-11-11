@@ -3,23 +3,24 @@
 ## 版本号
 
 - App 版本：`package.json.versionCode` 和 `android/app/build.gradle` 的 `versionCode` 必须一致。
-- App 版本名：`package.json.version`，beta 渠道必须包含 `beta`。
-- OTA 版本：`<appVersionCode><MMDD><seq>`，例如 `20200` + `1030` + `02` = `20200103002`。
-- OTA 版本名：`2.2.0beta-103002`。
+- App 版本名由 `package.json.version` 提供，例如 `2.2.0`。打包时由发布分支注入 OTA 通道。
+- OTA 版本号按同通道、同 APK 版本递增。
+- OTA 版本名示例为 `2.2.0-beta-103002` 和 `2.2.0-103002`。
 
 ## OTA 发布
 
 1. feature/fix 从 `vX.X` 切出，PR 合回 `vX.X`。
 2. 从 `vX.X` 向 `beta-ota` / `ota` 发 PR。
-3. MR 流水线执行 `--dry-run`：构建 bundle、校验通道和 APK 条目、检查 diff。
-4. 合并后在 push 流水线里手动触发 `publish_beta_ota` / `publish_ota`（验证通过后可改为自动）。
+3. MR 流水线检查 APK 条目和底包差异，通过后试构建 bundle。
+4. 合并到受保护的发布分支后，push 流水线自动复查、构建和发布。
 5. 脚本上传 bundle 和 `version.json`，然后创建或更新 GitLab Release。
 6. 客户端下次启动检查并下载，再下次启动加载。
 
 要求：
 
-- 正式版 CI 使用 `--skip-diff-check` 直接构建并发布，原生及依赖兼容性由发布者确认。
-- `version.json` 里必须已有同 `versionCode` 的 APK 条目，且 `ori.official` 非空。
+- Beta 与正式版都执行底包兼容性检查。
+- `version.json` 里必须已有对应通道和 `versionCode` 的 APK 条目，填有 `ori.official` 以及该 APK 实际构建的完整
+  `apkCommit`。
 - OTA 不能先于 APK；新版本先发整包，再发 OTA。
 
 ## GitLab Release
@@ -59,15 +60,16 @@
         {
             "versionName": "2.2.0 beta",
             "versionCode": 20200,
+            "apkCommit": "<APK 构建记录中的完整 Git SHA>",
             "desc": "...",
             "dependency": "",
             "ori": {"official": "https://file.unde.site/GxuToolApp/beta/gxu_tool_app-v2.2.0%20beta.apk"},
             "ota": [
                 {
-                    "versionName": "2.2.0beta-103002",
+                    "versionName": "2.2.0-beta-103002",
                     "versionCode": 20200103002,
                     "desc": "...",
-                    "bundleUrl": "https://file.unde.site/GxuToolApp/ota/20200/20200103002.index.android.bundle",
+                    "bundleUrl": "https://file.unde.site/GxuToolApp/ota/beta/20200/20200103002.index.android.bundle",
                     "sha256": "...",
                     "commit": "..."
                 }

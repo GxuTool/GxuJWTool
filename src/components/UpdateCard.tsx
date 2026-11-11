@@ -5,6 +5,7 @@ import {StyleSheet} from "react-native";
 import Flex from "./un-ui/Flex";
 import {Color} from "@/shared/color.ts";
 import PackageJSON from "@/../package.json";
+import {otaChannel} from "@/core/otaChannel";
 import {useUserConfig} from "@/hooks/useUserConfig.ts";
 import {useDownloadApk} from "@/hooks/useDownloadApk.ts";
 import {UnCard} from "@/components/un-ui";
@@ -37,9 +38,7 @@ export interface Version {
 export function UpdateCard() {
     const {theme} = useTheme();
     const {store} = useUserConfig();
-    const [channel, setChannel] = useState<ChannelList>(
-        PackageJSON.version.indexOf("beta") > -1 ? ChannelList.beta : ChannelList.release,
-    );
+    const [channel, setChannel] = useState<ChannelList>(otaChannel === "beta" ? ChannelList.beta : ChannelList.release);
     const [version, setVersion] = useState<Version>();
     const [visible, setVisible] = useState(false);
     useEffect(() => {

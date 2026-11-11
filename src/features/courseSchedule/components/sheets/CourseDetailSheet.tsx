@@ -9,7 +9,7 @@ import {UnText} from "@/components/un-ui";
 import {useLookup} from "@/features/teachersInfo/hooks/useLookup.ts";
 import {ExamWithMeta} from "@/features/examInfo/type/exam.types.ts";
 import Clipboard from "@react-native-clipboard/clipboard";
-import {Pos} from "@/js/pos.ts";
+import {useMapNavigation} from "@/features/map/hooks/useMapNavigation.ts";
 import {DetailActionButton, DetailRow} from "@/features/courseSchedule/components/sheets/DetailRow.tsx";
 import {CourseExamCard} from "@/features/courseSchedule/components/sheets/CourseExamCard.tsx";
 import {CourseRescheduleDetails} from "./CourseRescheduleDetails";
@@ -38,6 +38,7 @@ export function CourseDetailSheet({rescheduleClassId, ...props}: Props) {
     const [visible, setVisible] = useState(false);
 
     const {theme} = useTheme();
+    const {openMap} = useMapNavigation();
 
     // TODO
     const course: AdapterTheoryItem = props.course instanceof CourseClass ? props.course._ori : props.course;
@@ -143,10 +144,7 @@ export function CourseDetailSheet({rescheduleClassId, ...props}: Props) {
                             action={{
                                 icon: "navigation-variant",
                                 label: "导航",
-                                onPress: () =>
-                                    sportsCollegeMapKeyword
-                                        ? Pos.searchInMap(sportsCollegeMapKeyword)
-                                        : Pos.parseAndSearchInMap(displayLocation),
+                                onPress: () => openMap(displayLocation, sportsCollegeMapKeyword ?? undefined),
                             }}
                         />
                         {!!qqGroup && (

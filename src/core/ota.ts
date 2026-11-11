@@ -3,14 +3,11 @@ import ReactNativeBlobUtil from "react-native-blob-util";
 import PackageJSON from "@/../package.json";
 import {mmkv} from "@/store/mmkv";
 import type {OtaItem, VersionRes} from "@/components/UpdateCard";
+import {otaChannel} from "./otaChannel";
 
 const OTA_VERSION_KEY = "ota_version_code";
 const OTA_APP_VERSION_KEY = "ota_app_version_code";
 const OTA_DIR = "ota";
-
-function getChannel(): "beta" | "release" {
-    return PackageJSON.version.indexOf("beta") > -1 ? "beta" : "release";
-}
 
 export function getCurrentOTAVersionCode(): number {
     return mmkv.getNumber(OTA_VERSION_KEY) ?? 0;
@@ -50,21 +47,15 @@ async function clearAllOTA(): Promise<void> {
 
 export async function checkOTA(): Promise<void> {
     try {
-        const channel = getChannel();
-        const {data} = await axios.get<VersionRes>(
-            `${PackageJSON.versionJsonUrl}?_=${Date.now()}`,
-            {timeout: 15000},
-        );
+        const {data} = await axios.get<VersionRes>(`${PackageJSON.versionJsonUrl}?_=${Date.now()}`, {timeout: 15000});
 
-        const versions = data[channel];
+        const versions = data[otaChannel];
         if (!versions) return;
 
         const matched = versions.find(v => v.versionCode === PackageJSON.versionCode);
         if (!matched?.ota?.length) return;
 
-        const latestOTA = matched.ota.reduce((max, cur) =>
-            cur.versionCode > max.versionCode ? cur : max,
-        );
+        const latestOTA = matched.ota.reduce((max, cur) => (cur.versionCode > max.versionCode ? cur : max));
 
         const currentOTACode = getCurrentOTAVersionCode();
         if (latestOTA.versionCode <= currentOTACode) return;

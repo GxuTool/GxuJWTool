@@ -1,20 +1,35 @@
 import {z} from "zod";
 
-const feedbackItemSchema = z.object({
+const publicFeedbackItemSchema = z.object({
     id: z.number(),
     userId: z.string(),
     type: z.string(),
     feature: z.string(),
     content: z.string(),
-    contactType: z.string(),
-    contact: z.string(),
     status: z.string(),
-    deviceModel: z.string(),
-    appVersion: z.string(),
     adminNote: z.string().nullable(),
     createdAt: z.string(),
     updatedAt: z.string(),
 });
+
+const feedbackItemSchema=publicFeedbackItemSchema.extend({
+    userId:z.string(),
+    contactType:z.string(),
+    contact:z.string(),
+    deviceModel:z.string(),
+    appVersion:z.string(),
+})
+
+export function washPublicFeedbackList(rawList:unknown):PublicFeedbackItemVM[]{
+    if(!Array.isArray(rawList))return [];
+    const out:PublicFeedbackItemVM[]=[];
+    for(const raw of rawList){
+        const result=publicFeedbackItemSchema.safeParse(raw);
+        if(result.success)out.push(result.data);
+    }
+    return out;
+}
+
 export function washFeedbackItem(raw: unknown): FeedbackItemVM | null {
     const result = feedbackItemSchema.safeParse(raw);
     if (!result.success) return null;
@@ -32,3 +47,4 @@ export function washFeedbackList(rawList: unknown): FeedbackItemVM[] {
 }
 
 export type FeedbackItemVM = z.infer<typeof feedbackItemSchema>;
+export type PublicFeedbackItemVM = z.infer<typeof publicFeedbackItemSchema>;

@@ -1,0 +1,131 @@
+import {execFileSync} from "node:child_process";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {isDeepStrictEqual} from "node:util";
+
+export const ROOT = path.resolve(fileURLToPath(new URL("../../", import.meta.url)));
+
+const COMMIT_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
+const NATIVE_PATH =
+    /^(?:android\/|ios\/|src\/pictures\/|app\.json$)|\.(?:java|kt|kts|c|cc|cpp|h|hpp|m|mm|aar|jar|so|png|jpe?g|gif|webp|svg|bmp|ico|avif|tiff?|tt[fc]|otf|woff2?)$/i;
+const DEPENDENCY_PATH =
+    /^(?:pnpm-lock\.yaml|yarn\.lock|package-lock\.json|npm-shrinkwrap\.json|pnpm-workspace\.yaml|\.npmrc|\.?pnpmfile\.cjs|react-native\.config\.[cm]?js|patches\/.*)$/;
+const PACKAGE_FIELDS = [
+    "dependencies",
+    "devDependencies",
+    "optionalDependencies",
+    "peerDependencies",
+    "peerDependenciesMeta",
+    "bundledDependencies",
+    "bundleDependencies",
+    "overrides",
+    "resolutions",
+    "pnpm",
+    "codegenConfig",
+];
+const INSTALL_SCRIPTS = ["preinstall", "install", "postinstall", "prepare"];
+
+export function git(args) {
+    return execFileSync("git", ["-c", `safe.directory=${ROOT}`, ...args], {
+        cwd: ROOT,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+}
+
+// 只接受清单记录的完整提交。MR 基线仅用来在底包缺失时补充诊断。
+export async function verifyOta(pkg, channel, loadManifest) {
+    const issues = [];
+    const appVersionCode = pkg.versionCode;
+    if (!Number.isSafeInteger(appVersionCode) || appVersionCode <= 0) {
+        issues.push("package.json 的 versionCode 必须是正整数");
+    }
+    if (!/^\d+\.\d+\.\d+$/.test(pkg.version)) {
+        issues.push("package.json 的 version 必须形如 2.2.0，通道由 CI 注入");
+    }
+
+    let manifest;
+    let entry;
+    try {
+        manifest = await loadManifest();
+        const entries = Array.isArray(manifest?.[channel]) ? manifest[channel] : [];
+        const matches = entries.filter(item => item?.versionCode === appVersionCode);
+        const apkUrl = matches[0]?.ori?.official;
+        if (matches.length !== 1 || typeof apkUrl !== "string" || !apkUrl.trim()) {
+            issues.push(`${channel}/${appVersionCode} 缺少唯一的 APK 条目或官方下载地址，请核对线上 version.json`);
+        }
+        if (matches.length === 1) {
+            entry = matches[0];
+            if (
+                entry.ota != null &&
+                (!Array.isArray(entry.ota) || entry.ota.some(item => !Number.isSafeInteger(item?.versionCode)))
+            ) {
+                issues.push(`${channel}/${appVersionCode} 的 OTA 列表包含无效的版本编号，请核对线上 version.json`);
+            }
+        }
+    } catch (error) {
+        issues.push(`无法读取 version.json：${error.message}`);
+    }
+
+    const apkCommit = resolveCommit(entry?.apkCommit);
+    if (!apkCommit) {
+        issues.push(
+            `${channel}/${appVersionCode} 的 apkCommit 缺失、无效或无法读取。请从底包构建记录补登记完整 Git SHA`,
+        );
+    }
+    const diagnosticBase = process.env.CI_MERGE_REQUEST_DIFF_BASE_SHA || process.env.CI_COMMIT_BEFORE_SHA;
+    const base = apkCommit || resolveCommit(diagnosticBase);
+    if (base) checkChanges(pkg, base, issues);
+
+    if (issues.length) {
+        throw new Error(`预检发现 ${issues.length} 项问题：\n${issues.map(issue => `  - ${issue}`).join("\n")}`);
+    }
+    return {manifest, entry, appVersionCode, apkCommit};
+}
+
+function resolveCommit(value) {
+    if (typeof value !== "string" || !COMMIT_SHA.test(value)) return null;
+    try {
+        const resolved = git(["rev-parse", "--verify", `${value}^{commit}`]).trim();
+        return resolved === value.toLowerCase() ? resolved : null;
+    } catch {
+        return null;
+    }
+}
+
+function checkChanges(pkg, base, issues) {
+    let changed;
+    try {
+        changed = git(["diff", "--no-renames", "--name-only", "-z", base, "HEAD", "--"]).split("\0").filter(Boolean);
+    } catch (error) {
+        issues.push(`无法比较 ${base} 与当前提交：${error.message}`);
+        return;
+    }
+
+    const native = changed.filter(file => NATIVE_PATH.test(file));
+    if (native.length) {
+        issues.push(`检测到原生改动，禁止发 OTA，请打包完整 APK：\n${native.map(file => `      ${file}`).join("\n")}`);
+    }
+
+    const dependencyChanges = changed.filter(file => DEPENDENCY_PATH.test(file));
+    if (changed.includes("package.json")) {
+        try {
+            const basePackage = JSON.parse(git(["show", `${base}:package.json`]));
+            for (const field of PACKAGE_FIELDS) {
+                if (!isDeepStrictEqual(basePackage[field], pkg[field])) dependencyChanges.push(`package.json#${field}`);
+            }
+            for (const script of INSTALL_SCRIPTS) {
+                if (basePackage.scripts?.[script] !== pkg.scripts?.[script]) {
+                    dependencyChanges.push(`package.json#scripts.${script}`);
+                }
+            }
+        } catch (error) {
+            issues.push(`无法检查底包的 package.json：${error.message}`);
+        }
+    }
+    if (dependencyChanges.length) {
+        issues.push(
+            `无法确认依赖改动与现有 APK 兼容，请打包完整 APK：\n${dependencyChanges.map(file => `      ${file}`).join("\n")}`,
+        );
+    }
+}
