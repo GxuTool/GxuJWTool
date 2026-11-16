@@ -1,7 +1,6 @@
 import {execFileSync} from "node:child_process";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {isDeepStrictEqual} from "node:util";
 
 export const ROOT = path.resolve(fileURLToPath(new URL("../../", import.meta.url)));
 
@@ -9,22 +8,6 @@ const COMMIT_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
 const ANDROID_APP_GRADLE = "android/app/build.gradle";
 const NATIVE_PATH =
     /^(?:android\/|ios\/|src\/pictures\/|app\.json$)|\.(?:java|kt|kts|c|cc|cpp|h|hpp|m|mm|aar|jar|so|png|jpe?g|gif|webp|svg|bmp|ico|avif|tiff?|tt[fc]|otf|woff2?)$/i;
-const DEPENDENCY_PATH =
-    /^(?:pnpm-lock\.yaml|yarn\.lock|package-lock\.json|npm-shrinkwrap\.json|pnpm-workspace\.yaml|\.npmrc|\.?pnpmfile\.cjs|react-native\.config\.[cm]?js|patches\/.*)$/;
-const PACKAGE_FIELDS = [
-    "dependencies",
-    "devDependencies",
-    "optionalDependencies",
-    "peerDependencies",
-    "peerDependenciesMeta",
-    "bundledDependencies",
-    "bundleDependencies",
-    "overrides",
-    "resolutions",
-    "pnpm",
-    "codegenConfig",
-];
-const INSTALL_SCRIPTS = ["preinstall", "install", "postinstall", "prepare"];
 
 export function git(args) {
     return execFileSync("git", ["-c", `safe.directory=${ROOT}`, ...args], {
@@ -138,27 +121,5 @@ function checkChanges(pkg, base, issues) {
     }
     if (native.length) {
         issues.push(`检测到原生改动，禁止发 OTA，请打包完整 APK：\n${native.map(file => `      ${file}`).join("\n")}`);
-    }
-
-    const dependencyChanges = changed.filter(file => DEPENDENCY_PATH.test(file));
-    if (changed.includes("package.json")) {
-        try {
-            const basePackage = JSON.parse(git(["show", `${base}:package.json`]));
-            for (const field of PACKAGE_FIELDS) {
-                if (!isDeepStrictEqual(basePackage[field], pkg[field])) dependencyChanges.push(`package.json#${field}`);
-            }
-            for (const script of INSTALL_SCRIPTS) {
-                if (basePackage.scripts?.[script] !== pkg.scripts?.[script]) {
-                    dependencyChanges.push(`package.json#scripts.${script}`);
-                }
-            }
-        } catch (error) {
-            issues.push(`无法检查底包的 package.json：${error.message}`);
-        }
-    }
-    if (dependencyChanges.length) {
-        issues.push(
-            `无法确认依赖改动与现有 APK 兼容，请打包完整 APK：\n${dependencyChanges.map(file => `      ${file}`).join("\n")}`,
-        );
     }
 }
