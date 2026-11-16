@@ -145,7 +145,7 @@ async function main() {
 
     if (!duplicate) {
         await putObject({
-            key: bundleKey(channel, appVersionCode, item.versionCode),
+            key: bundleKey(appVersionCode, item.versionCode),
             body: bundle,
             contentType: "application/octet-stream",
             cacheControl: "public, max-age=31536000, immutable",
@@ -267,12 +267,12 @@ function buildNewPlan(pkg, channel, appVersionCode, otaList) {
     return {
         versionName,
         versionCode,
-        bundleUrl: new URL(`/${bundleKey(channel, appVersionCode, versionCode)}`, pkg.versionJsonUrl).toString(),
+        bundleUrl: new URL(`/${bundleKey(appVersionCode, versionCode)}`, pkg.versionJsonUrl).toString(),
     };
 }
 
-function bundleKey(channel, appVersionCode, versionCode) {
-    return `GxuToolApp/ota/${channel}/${appVersionCode}/${versionCode}.index.android.bundle`;
+function bundleKey(appVersionCode, versionCode) {
+    return `GxuToolApp/ota/${appVersionCode}/${versionCode}.index.android.bundle`;
 }
 
 function todaySeq() {

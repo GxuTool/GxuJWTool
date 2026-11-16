@@ -69,7 +69,7 @@
                     "versionName": "2.2.0-beta-103002",
                     "versionCode": 20200103002,
                     "desc": "...",
-                    "bundleUrl": "https://file.unde.site/GxuToolApp/ota/beta/20200/20200103002.index.android.bundle",
+                    "bundleUrl": "https://file.unde.site/GxuToolApp/ota/20200/20200103002.index.android.bundle",
                     "sha256": "...",
                     "commit": "..."
                 }
