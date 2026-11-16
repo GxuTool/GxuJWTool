@@ -3,7 +3,7 @@ import {useNavigation} from "@react-navigation/native";
 import {Icon, UnBottomSheet, UnJsonEditor, UnPressable, UnTable, UnTableCols, UnText} from "@/components/un-ui";
 import Flex from "@/components/un-ui/Flex.tsx";
 import {Button, Card, Divider, Text, useTheme} from "@rneui/themed";
-import React, {useCallback, useEffect, useMemo, useState} from "react";
+import React, {useCallback, useMemo, useState} from "react";
 import {SchoolTermValue} from "@/type/global.ts";
 import {UnSlider} from "@/components/un-ui/UnSlider.tsx";
 import {PracticalCourseList} from "@/features/courseSchedule/components/PracticalCourseList.tsx";
@@ -14,18 +14,14 @@ import {TimeScheduleView} from "@/components/tool/infoQuery/courseSchedule/TimeS
 import {Color} from "@/shared/color.ts";
 import {CourseDetailSheet} from "@/features/courseSchedule/components/sheets/CourseDetailSheet.tsx";
 import {CourseClass} from "@/class/jw/course.ts";
-import type {Schedule} from "gxu-tool-adapters/jw";
 import {ScheduleTableItem, TimeScheduleItemData} from "@/features/courseSchedule/type/schedule.ts";
-import {useStartDay} from "@/features/courseSchedule/hooks/detail/useStartDay.ts";
-import {usePhyExp} from "@/features/courseSchedule/hooks/detail/usePhyExp.ts";
-import {classScheduleApi} from "@/features/classCourseSchedule/api";
-import {normalizeCourse} from "@/features/classCourseSchedule/utils/normalizeCourse.ts";
 import {ChooseTerm} from "@/components/tool/infoQuery/examInfo/ChooseTerm.tsx";
 import {NewCourseItem} from "@/features/courseSchedule/components/NewCourseItem.tsx";
 import {StackCourseItem} from "@/features/courseSchedule/components/StackCourseItem.tsx";
 import {useConflictCourseStore} from "@/features/courseSchedule/stores/useConflictCourseStore.ts";
 import {ConflictCourseSheet} from "@/features/courseSchedule/components/ConflictCourseList.tsx";
 import moment from "moment/moment";
+import {useScheduleCardData} from "@/features/courseSchedule/hooks/detail/useScheduleCardData";
 
 type SheetState =
     | {type: "closed"}
@@ -42,39 +38,16 @@ export function CourseScheduleQuery() {
 
     const [year, setYear] = useState(+store(s => s.jw.year));
     const [term, setTerm] = useState<SchoolTermValue>(store(s => s.jw.term));
+    const termCode = Number(term);
+    const logicalTerm = termCode === 3 ? 1 : termCode === 12 ? 2 : termCode;
     const pageView = usePagerView({pagesAmount: 20});
 
-    const {init: initPhyExp, patchItem, patchCourse} = usePhyExp();
-
-    const [schedule, setSchedule] = useState<Schedule | null>(null);
-    const [loading, setLoading] = useState(false);
-
-    useEffect(() => {
-        let cancelled = false;
-        setLoading(true);
-        classScheduleApi
-            .fetchPersonalSchedule(year, term)
-            .then(s => {
-                if (!cancelled && s) setSchedule(s);
-            })
-            .catch(e => console.warn("网络请求失败", e))
-            .finally(() => {
-                if (!cancelled) setLoading(false);
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [year, term]);
-
-    useEffect(() => {
-        initPhyExp();
-    }, [year, term]);
-
-    const courseItems = schedule ? normalizeCourse(schedule) : [];
-    const practiceItems = schedule?.practiceList ?? [];
-
-    // 不绑定全局的startDay，根据year和term动态计算，以免造成混乱
-    const {startDay} = useStartDay(year, term);
+    const {
+        courseItem: courseItems,
+        practiceList: practiceItems,
+        startDay,
+        refreshing: loading,
+    } = useScheduleCardData(year, logicalTerm);
 
     const tableData = useMemo(
         () => courseItems.filter((item, idx, arr) => arr.findIndex(i => i.title === item.title) === idx),
@@ -188,13 +161,11 @@ export function CourseScheduleQuery() {
                                     return item.week === week && item.day === day.isoWeekday();
                                 },
                                 itemRender: (item, day) => (
-                                    <NewCourseItem item={patchItem(item, day)} onPress={() => onItemPress(item, day)} />
+                                    <NewCourseItem item={item} onPress={() => onItemPress(item, day)} />
                                 ),
                                 isItemStack: (a, b) => a.begin <= b.end && b.begin <= a.end,
                                 stackRender: (items, day, _week, timeRange) => {
-                                    const courses = items
-                                        .map(i => patchCourse(new CourseClass(i.raw), day))
-                                        .filter(Boolean);
+                                    const courses = items.filter(i => i.raw).map(i => new CourseClass(i.raw));
                                     if (courses.length === 0) return null;
                                     const courseCodes = courses
                                         .map(c => c._ori.courseName + "_" + c._ori.teacher)

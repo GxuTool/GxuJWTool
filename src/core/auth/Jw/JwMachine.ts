@@ -5,7 +5,7 @@ import {userMgr} from "@/js/mgr/user.ts";
 
 export const JwMachine = createAuthCore<Account>({
     async loadAccount() {
-        const account = await userMgr.jw.getAccount();
+        const account = userMgr.jw.getAccountSync();
         if (!account?.username || !account?.password) return null;
         return {username: account.username, password: account.password};
     },

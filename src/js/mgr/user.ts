@@ -35,6 +35,7 @@ export const userMgr = {
     // 认证系统相关
     auth: {
         storeAccount: (username: string, password: string) => {
+            mmkv.set("unifiedAccount", {username, password});
             return store.save({
                 key: "userAuthAccount",
                 data: {
@@ -43,6 +44,9 @@ export const userMgr = {
                 },
             });
         },
+        /**
+         * @deprecated 应该使用 getAccountSync 同步地获取数据
+         */
         getAccount: async () => {
             try {
                 return await store.load<Account>({
@@ -52,6 +56,9 @@ export const userMgr = {
                 console.warn(e);
                 return null;
             }
+        },
+        getAccountSync: (): Account | null => {
+            return mmkv.getObject<Account>("unifiedAccount") ?? null;
         },
     },
     // 考勤系统相关

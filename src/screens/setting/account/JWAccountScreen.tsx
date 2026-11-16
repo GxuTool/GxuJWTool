@@ -1,7 +1,7 @@
 import {ActivityIndicator, ScrollView, StyleSheet, TextInput, View} from "react-native";
 import {SafeAreaView} from "react-native-safe-area-context";
 import {Button, Input, Text, useTheme} from "@rneui/themed";
-import {useMemo, useRef, useState} from "react";
+import {useEffect, useMemo, useRef, useState} from "react";
 import {Icon} from "@/components/un-ui/Icon.tsx";
 import {Flex, UnPressable, UnText} from "@/components/un-ui";
 import {useJwAccount} from "@/core/auth/Jw/hooks/useJwAccount.ts";
@@ -9,6 +9,9 @@ import {useJwAuth} from "@/core/auth/Jw/hooks/useJwAuth.ts";
 import {AuthState, AuthStateMap} from "@/core/auth/auth.type.ts";
 import {syncInfo} from "@/core/repo/userProfileServer.ts";
 import {loginJwEvent} from "@/features/feedback/api/event";
+import {FeatureCards, FeatureItem} from "@/screens/setting/account/components/FeatureCards.tsx";
+import {UnGridInput} from "@/components/un-ui/UnGripInput.tsx";
+import {PostgraduateNoticeModal} from "@/screens/setting/account/components/PostgraduateNoticeModal.tsx";
 
 function statusMeta(state: AuthState) {
     switch (state.status) {
@@ -23,6 +26,29 @@ function statusMeta(state: AuthState) {
     }
 }
 
+const JW_FEATURES: FeatureItem[] = [
+    {
+        icon: "form-textbox-password",
+        title: "本地加密存储",
+        desc: "密码仅保存在手机本地，不记录日志、不上传云服务器",
+    },
+    {
+        icon: "refresh-auto",
+        title: "24 小时永续登录",
+        desc: "打开应用即自动重登，告别频繁掉线与教务宵禁限制",
+    },
+    {
+        icon: "calendar-sync-outline",
+        title: "日程实时同步",
+        desc: "课表调整、考试安排实时更新，无需反复手动导入",
+    },
+    {
+        icon: "school",
+        title: "全校本科生均可用",
+        desc: "研究生还请移步至 GXU 研课表 (gxu.app)",
+    },
+];
+
 export function JWAccountScreen() {
     const {username, setUsername, password, setPassword, hydrating, saveAccount} = useJwAccount();
     const {authState, loading, result, clearResult, login} = useJwAuth();
@@ -30,12 +56,25 @@ export function JWAccountScreen() {
 
     const [showPwd, setShowPwd] = useState<boolean>(false);
 
+    const [hasWarned, setHasWarned] = useState<boolean>(false);
+    const [showModal, setShowModal] = useState<boolean>(false);
+
     const meta = useMemo(() => statusMeta(authState), [authState]);
 
     const busy = hydrating || loading;
 
     const pwdInputRef = useRef<TextInput>(null);
     const canSubmit = !busy && /^\d{10}$/.test(username) && password.length > 0;
+
+    useEffect(() => {
+        if (username.length === 10 && !hasWarned) {
+            const m = username.substring(4, 6);
+            if (m === "30" || m === "39" || m === "59") {
+                setShowModal(true);
+                setHasWarned(true);
+            }
+        }
+    }, [username, hasWarned]);
 
     async function handleLogin() {
         clearResult();
@@ -85,24 +124,19 @@ export function JWAccountScreen() {
                         </View>
                     )}
 
-                    <Input
-                        value={username}
-                        onChangeText={v => setUsername(v.replace(/\s+/g, ""))}
-                        label="学号"
-                        keyboardType="number-pad"
-                        returnKeyType="next"
-                        maxLength={10}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        autoComplete="username"
-                        textContentType="username"
-                        onSubmitEditing={() => pwdInputRef.current?.focus()}
-                        disabled={busy}
-                        inputStyle={styles.inputText}
-                        labelStyle={styles.inputLabel}
-                        containerStyle={styles.inputContainer}
-                        leftIcon={<Icon type="fontawesome" name="user" size={16} style={styles.leftIcon} />}
-                    />
+                    <Flex direction="column" align="flex-start" gap={6}>
+                        <UnText size={16} color={theme.colors.grey3}>
+                            学号
+                        </UnText>
+                        <UnGridInput
+                            value={username}
+                            onChangeText={v => setUsername(v.replace(/\s+/g, ""))}
+                            length={10}
+                            grouping={[2, 4, 4]}
+                            onSubmitEditing={() => pwdInputRef.current?.focus()}
+                            disabled={busy}
+                        />
+                    </Flex>
 
                     <Input
                         ref={pwdInputRef as any}
@@ -132,7 +166,6 @@ export function JWAccountScreen() {
                             </UnPressable>
                         }
                     />
-
                     <Button
                         onPress={handleLogin}
                         disabled={busy}
@@ -141,70 +174,10 @@ export function JWAccountScreen() {
                         buttonStyle={{height: 40, gap: 10, marginTop: 8}}>
                         登录
                     </Button>
-                    <Flex direction="column" gap={14} style={{marginTop: 28, paddingHorizontal: 4}}>
-                        {[
-                            {
-                                icon: "form-textbox-password",
-                                title: "本地加密存储",
-                                desc: "密码仅保存在手机本地，不记录日志、不上传云服务器",
-                            },
-                            {
-                                icon: "refresh-auto",
-                                title: "24 小时永续登录",
-                                desc: "打开应用即自动重登，告别频繁掉线与教务宵禁限制",
-                            },
-                            {
-                                icon: "calendar-sync-outline",
-                                title: "日程实时同步",
-                                desc: "课表调整、考试安排实时更新，无需反复手动导入",
-                            },
-                            {
-                                icon: "school",
-                                title: "全校本科生均可用",
-                                desc: "研究生还请移步至GXU研课表(gxu.app)",
-                            },
-                        ].map(item => (
-                            <Flex key={item.title} direction="row" align="flex-start" gap={12}>
-                                <Flex
-                                    inline
-                                    align="center"
-                                    justify="center"
-                                    style={{
-                                        width: 36,
-                                        height: 36,
-                                        borderRadius: 10,
-                                        backgroundColor: "rgba(156,163,175,0.12)",
-                                    }}>
-                                    <Icon
-                                        name={item.icon}
-                                        size={20}
-                                        color={
-                                            authState.status === "authenticated"
-                                                ? theme.colors.primary
-                                                : theme.colors.grey2
-                                        }
-                                    />
-                                </Flex>
-                                <Flex direction="column" align="flex-start" gap={2} style={{flex: 1}}>
-                                    <UnText
-                                        size={15}
-                                        bold
-                                        color={
-                                            authState.status === "authenticated"
-                                                ? theme.colors.primary
-                                                : theme.colors.grey2
-                                        }>
-                                        {item.title}
-                                    </UnText>
-                                    <UnText size={13} color="#9CA3AF" lineHeight={18}>
-                                        {item.desc}
-                                    </UnText>
-                                </Flex>
-                            </Flex>
-                        ))}
-                    </Flex>
+                    <FeatureCards authState={authState} items={JW_FEATURES} />
                 </View>
             </ScrollView>
+            <PostgraduateNoticeModal visible={showModal} onClose={() => setShowModal(false)} />
         </SafeAreaView>
     );
 }

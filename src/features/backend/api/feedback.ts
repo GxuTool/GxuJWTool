@@ -1,6 +1,6 @@
 import {backendHttp} from "@/features/backend/api/index.ts";
 import {FeedbackForm} from "@/features/feedback/screens/FeedbackView.tsx";
-import {FeedbackItemVM, washFeedbackList,PublicFeedbackItemVM,washPublicFeedbackList} from "@/features/backend/api/feedbackSchema.ts";
+import {FeedbackItemVM, washFeedbackList, PublicFeedbackItemVM, washPublicFeedbackList, MyFeedbackItemVM, washMyFeedbackList,} from "@/features/backend/api/feedbackSchema.ts";
 
 export class CreateFeedback extends FeedbackForm {
     userId: string;
@@ -27,5 +27,16 @@ export const feedbackApi = {
         });
         const totalPages=Number(res.data.data.meta?.totalPages)||0;
         return {list:washPublicFeedbackList(res.data.data.list),hasMore:page<totalPages};
-}
+},
+    getMinePage: async (
+        userId: string,
+        page: number = 1,
+        pageSize: number = 10,
+    ): Promise<{list: MyFeedbackItemVM[]; hasMore: boolean}> => {
+        const res = await backendHttp.get<any>(`/feedback/mine/${encodeURIComponent(userId)}`, {
+            params: {page, pageSize},
+        });
+        const totalPages = Number(res.data.data.meta?.totalPages) || 0;
+        return {list: washMyFeedbackList(res.data.data.list), hasMore: page < totalPages};
+    },
 };

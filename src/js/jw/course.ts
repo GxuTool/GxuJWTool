@@ -1,23 +1,12 @@
 import {BaseColor, Color} from "@/shared/color.ts";
-import {useCallback, useEffect, useState} from "react";
 import {StyleSheet, ToastAndroid} from "react-native";
-import {store} from "@/core/store.ts";
-import {SchoolTerms, SchoolTermValue, SchoolValue, SchoolYears, SchoolYearValue} from "@/type/global.ts";
-import {
-    CourseSelectionListRes,
-    GetCourseScheduleListRes,
-    PhyExpQueryRes,
-} from "@/type/api/infoQuery/classScheduleAPI.ts";
+import {SchoolTermValue, SchoolYearValue} from "@/type/global.ts";
+import {CourseSelectionListRes} from "@/type/api/infoQuery/classScheduleAPI.ts";
 import {http, objectToFormUrlEncoded} from "@/core/http.ts";
-import {defaultYear} from "@/js/jw/infoQuery.ts";
-import {CourseListTypeId, PhyExp} from "@/type/infoQuery/course/course.ts";
+import {CourseListTypeId} from "@/type/infoQuery/course/course.ts";
 import {authApi} from "@/js/auth/auth.ts";
 import axios from "axios";
 import {EngTrainingScheduleRes} from "@/type/api/infoQuery/EngTraining.ts";
-import {CourseScheduleClass} from "@/class/jw/course.ts";
-import {type OriginalSchedule, parseSchedule} from "gxu-tool-adapters/jw";
-import {backendHttp} from "@/features/backend/api";
-import {ensureJwAuthenticated} from "@/core/auth/Jw/JwMachine.ts";
 
 export const CourseScheduleData = {
     courseInfoVisible: {
@@ -138,28 +127,6 @@ export function generateCourseScheduleStyle(config: CourseThemeConfig, theme: an
 }
 
 export const courseApi = {
-    /**
-     * 获取物理实验课列表
-     */
-    getPhyExpList: async (): Promise<PhyExpQueryRes> => {
-        // 登录物理实验平台服务
-        await authApi.loginService("http://pec.gxu.edu.cn//caslogin.aspx");
-        const res = await http.post<{d: string}>(
-            "https://pec.gxu.edu.cn/LMSmini/teacher/UI/wxInterface/syjx.asmx/getRuleManage",
-            {
-                page: 1,
-                limit: 100,
-            },
-            {headers: {"Content-Type": "application/json"}},
-        );
-        const data: PhyExpQueryRes = JSON.parse(res.data.d);
-        // 将实验课键名转小写
-        data.data = data.data.map(
-            item => Object.fromEntries(Object.entries(item).map(([key, _]) => [key.toLowerCase(), _])) as PhyExp,
-        );
-        return data;
-    },
-
     // 选课相关
     courseSelection: {
         getList: async (

@@ -1,10 +1,10 @@
 import {ScrollView, StyleSheet, Text, TouchableOpacity, View} from "react-native";
-import {useEffect, useMemo, useState} from "react";
+import {useEffect, useMemo, useRef, useState} from "react";
 import {useTheme} from "@rneui/themed";
 import {useJwAccount} from "@/core/auth/Jw/hooks/useJwAccount.ts";
-import {userProfileRepo} from "@/core/repo/userProfileRepo.ts";
 import {useStartDay} from "@/features/courseSchedule/hooks/detail/useStartDay.ts";
 import {prevTerm} from "@/features/courseSchedule/utils/prevTerm.ts";
+import {userProfileRepo} from "@/core/repo/userProfileRepo.ts";
 
 interface ChooseTermProps {
     // year 传空字符串表示"全历史"
@@ -30,6 +30,9 @@ export function ChooseTerm({
     vacationDefault = "past",
 }: ChooseTermProps) {
     const {theme} = useTheme();
+    const scrollRef = useRef<ScrollView>(null);
+    const initRef = useRef(false);
+
     const {year: currentTermYear, term: currentTermCode, isStarted} = useStartDay();
     // 入学年份
     const [enrollmentYear, setEnrollmentYear] = useState<number>();
@@ -52,16 +55,26 @@ export function ChooseTerm({
     // --- 1. 数据生成与过滤逻辑 ---
     const academicYears = useMemo(() => {
         if (!enrollmentYear) return [];
-        const yearNames = ["大一", "大二", "大三", "大四", "大五"];
-        const years = [];
 
-        for (let i = 0; i < studyYear; i++) {
-            const startYear = enrollmentYear + i;
-            years.push({
-                name: yearNames[i] || `第${i + 1}年`,
-                year: startYear,
-            });
-        }
+        const idYear = Number("20" + username.substring(0, 2));
+        // 真实起点是学号入学年和教务年级的较小值
+        const startYear = Math.min(enrollmentYear, isNaN(idYear) ? enrollmentYear : idYear);
+        // 跨度 = 转专业前年数 + 学制
+        const extraYears = Math.max(0, enrollmentYear - startYear);
+        const totalYears = extraYears + Math.max(1, studyYear || 4);
+
+        const yearNames = ["大一", "大二", "大三", "大四", "大五"];
+
+        const years = Array.from({length: totalYears}, (_, i) => {
+            const y = startYear + i;
+            const gradeOffset = y - enrollmentYear;
+            const name = gradeOffset <= 0 ? "大一" : (yearNames[gradeOffset] ?? `第${gradeOffset + 1}年`);
+
+            return {
+                name,
+                year: y,
+            };
+        });
 
         // 根据过滤器筛选
         switch (filterType) {
@@ -315,7 +328,17 @@ export function ChooseTerm({
                 {/* 当选中"所有历史"时，下方半透明显示，暗示当前生效的是上面的按钮 */}
                 <View style={{opacity: selected.year === "" ? 0.5 : 1}}>
                     <Text style={styles.sectionLabel}>选择学年</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.yearScroll}>
+                    <ScrollView
+                        ref={scrollRef}
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        style={styles.yearScroll}
+                        onContentSizeChange={() => {
+                            if (!initRef.current) {
+                                scrollRef.current?.scrollToEnd({animated: false});
+                                initRef.current = true;
+                            }
+                        }}>
                         {academicYears.map(ay => {
                             const isSelected = selected.year === ay.year;
                             return (

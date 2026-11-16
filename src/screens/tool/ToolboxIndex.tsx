@@ -5,7 +5,6 @@ import {type NavigationProp, type ParamListBase, useNavigation} from "@react-nav
 import {Icon} from "@/components/un-ui/Icon.tsx";
 import React from "react";
 import {Flex, UnCard, UnPressable} from "@/components/un-ui";
-import {useWebView} from "@/hooks/app.ts";
 import {useUserConfig} from "@/hooks/useUserConfig.ts";
 
 interface settingSection {
@@ -32,7 +31,6 @@ const iconSize = 25;
 export function ToolboxIndex() {
     const navigation = useNavigation<NavigationProp<ParamListBase>>();
     const {theme} = useTheme();
-    const {openInWeb} = useWebView();
     const {store} = useUserConfig();
     const bgOpacity = store(s => s.theme.bgOpacity);
 
@@ -127,12 +125,12 @@ export function ToolboxIndex() {
         {
             title: "通知",
             data: [
-                {
-                    label: "调课信息",
-                    icon: <Icon name="clock-star-four-points-outline" size={iconSize} />,
-                    type: "navigation",
-                    navigation: "reschedulingNews",
-                },
+                // {
+                //     label: "调课信息",
+                //     icon: <Icon name="clock-star-four-points-outline" size={iconSize} />,
+                //     type: "navigation",
+                //     navigation: "reschedulingNews",
+                // },
                 {
                     label: "调休信息",
                     icon: <Icon name="calendar-clock" size={iconSize} />,

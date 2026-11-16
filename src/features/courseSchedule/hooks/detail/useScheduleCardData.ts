@@ -11,6 +11,7 @@ import {normalizeAttendanceRecords} from "@/features/courseSchedule/utils/normal
 import {useCustomEvents} from "../useCustomEvents";
 import {expandCustomEvents} from "../../utils/customEvents";
 import {useRecord} from "@/features/attendance/hooks/useRecord.ts";
+import {usePhysicalExperiment} from "@/features/courseSchedule/hooks/detail/usePhysicalExperiment.ts";
 
 /**
  * 在这里把所有的数据收拢，并整合成适宜组件渲染的数据结构
@@ -21,7 +22,7 @@ export const useScheduleCardData = (year: number, term: number) => {
     const {account, hydrating} = useJwAccount();
 
     const scope: ScheduleScope | null =
-        account?.username && year > 0 && term ? {username: account.username, year, term} : null;
+        account?.username && year > 0 && (term === 1 || term === 2) ? {username: account.username, year, term} : null;
 
     const {startDay, weekCount} = useStartDay(year, term);
 
@@ -36,14 +37,15 @@ export const useScheduleCardData = (year: number, term: number) => {
     const scheduleQuery = usePersonalCourseData(scope);
     const examQuery = useExamInfo(scope);
     const {records, refresh: attendanceRefresh, loading: attendanceLoading} = useRecord(scope);
+    const {data: physicalData} = usePhysicalExperiment(scope);
     const practiceList = scheduleQuery.schedule?.practiceList;
     const attendanceItems = useMemo(() => normalizeAttendanceRecords(records, startDay), [records, startDay]);
 
     const courseItem = useMemo(() => {
         if (!scheduleQuery.schedule) return [];
         const rawCourses = normalizeCourse(scheduleQuery.schedule);
-        return buildCourseItems(rawCourses, [], attendanceItems, startDay);
-    }, [scheduleQuery.schedule, startDay, attendanceItems]);
+        return buildCourseItems(rawCourses, physicalData ?? [], attendanceItems, startDay);
+    }, [scheduleQuery.schedule, startDay, attendanceItems, physicalData]);
 
     const refresh = useCallback(async () => {
         if (!scope) return;

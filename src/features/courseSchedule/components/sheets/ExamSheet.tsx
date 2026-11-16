@@ -130,21 +130,7 @@ export function ExamSheet({exam, onClose}: Props) {
                     value={classroomText}
                     muted={isPast}
                     style={styles.infoRow}
-                    action={
-                        classroom
-                            ? {
-                                  icon: "content-copy",
-                                  label: "复制",
-                                  accessibilityLabel: "复制考场教室",
-                                  onPress: () => {
-                                      Clipboard.setString(classroom);
-                                      ToastAndroid.show("已复制考场教室", ToastAndroid.SHORT);
-                                  },
-                              }
-                            : undefined
-                    }
                 />
-                <DetailRow icon="book-outline" label="课程名称" value={course} muted={isPast} style={styles.infoRow} />
             </View>
 
             <UnPressable

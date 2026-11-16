@@ -1,5 +1,5 @@
 import {ScheduleTableItem} from "@/features/courseSchedule/type/schedule.ts";
-import {PhyExpParsed} from "@/type/infoQuery/course/course.ts";
+import type {PhysicsExperiment} from "gxu-tool-adapters/physicsExperiment";
 import type {Moment} from "moment";
 
 function courseDate(startDay: Moment, item: Pick<ScheduleTableItem, "week" | "day">): string {
@@ -20,13 +20,13 @@ function courseDate(startDay: Moment, item: Pick<ScheduleTableItem, "week" | "da
  */
 export const buildCourseItems = (
     courses: readonly ScheduleTableItem[],
-    phyExpList: readonly PhyExpParsed[],
+    phyExpList: PhysicsExperiment,
     attendanceList: readonly ScheduleTableItem[],
     startDay: Moment | null,
 ): ScheduleTableItem[] => {
-    const phyExpMap = new Map<string, PhyExpParsed>();
+    const phyExpMap = new Map<string, PhysicsExperiment[0]>();
     for (const e of phyExpList) {
-        phyExpMap.set(e.classDate, e);
+        phyExpMap.set(e.date.trim().replace(/-/g, ""), e);
     }
 
     const attendanceMap = new Map<string, ScheduleTableItem>();
@@ -42,10 +42,12 @@ export const buildCourseItems = (
         if (startDay && course.title?.includes("物理实验")) {
             const exp = phyExpMap.get(courseDate(startDay, course));
             if (exp) {
-                const teacher = exp.teacherName || exp.teacherFull;
-                const location = exp.location || exp.labName;
+                const specificTitle = exp.experiment;
+                const teacher = exp.teacher;
+                const location = exp.room || exp.lab;
                 result = {
                     ...result,
+                    title: specificTitle,
                     teacher,
                     location,
                 };

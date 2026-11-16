@@ -1,6 +1,9 @@
 import axios, {AxiosError} from "axios";
 
 // 默认导出实例
+/**
+ * @deprecated 应该逐步弃用直连方法
+ */
 export const http = axios.create({
     baseURL: "https://jwxt2018.gxu.edu.cn/jwglxt",
     headers: {

@@ -5,6 +5,7 @@ import {userMgr} from "@/js/mgr/user.ts";
 import axios, {AxiosResponse} from "axios";
 import {EngTrainingTokenRes, EngTrainingTokenResData} from "@/type/api/infoQuery/EngTraining.ts";
 
+/** @deprecated 弃用直连，已由后端代理请求 */
 export const authApi = {
     /**
      * 获取统一认证登录rsa需要的公钥

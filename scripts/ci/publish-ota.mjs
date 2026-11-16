@@ -63,7 +63,7 @@ function printHelp() {
     console.log(`用法: node scripts/ci/publish-ota.mjs [选项]
 
   --channel beta|release   目标通道，默认取 OTA_CHANNEL 或 release
-  --phase verify           校验线上 APK 条目及 APK 构建提交
+  --phase verify           校验线上 APK 条目和本次发布的兼容性
   --phase build            注入通道并构建 bundle 和构建信息
   --phase publish          校验构建产物和 COS 源站清单，上传并创建或更新 Release
   --dry-run                校验并构建，只生成本地发布计划（默认）
@@ -85,10 +85,11 @@ async function main() {
     if (phase === "publish" && !hasGitLabApi()) {
         throw new Error("缺少 GitLab API 配置，无法创建 Release");
     }
-    const {manifest, entry, appVersionCode, apkCommit} = await verifyOta(pkg, channel, () =>
+    const {manifest, entry, appVersionCode, apkCommit, base} = await verifyOta(pkg, channel, () =>
         phase === "publish" ? getObjectJson(MANIFEST_KEY) : fetchJson(pkg.versionJsonUrl),
     );
-    console.log(`[OTA] ${channel}/${appVersionCode} 预检通过，底包提交 ${apkCommit}`);
+    const checkScope = apkCommit ? "底包累计检查" : "旧底包本次变更检查";
+    console.log(`[OTA] ${channel}/${appVersionCode} 预检通过，${checkScope}，比较基线 ${base}`);
     if (phase === "verify") return;
 
     if (phase === "dry-run") buildBundle(pkg, channel, commit);

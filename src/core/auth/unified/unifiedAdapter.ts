@@ -2,6 +2,7 @@ import {AuthAdapter} from "@/core/auth/createAuthCore.ts";
 import {Account} from "@/core/auth/auth.type.ts";
 import {userMgr} from "@/js/mgr/user.ts";
 import {authApi} from "@/js/auth/auth.ts";
+import {UnifiedAuthApi} from "@/core/auth/unified/unifiedAuthApi.ts";
 
 export const unifiedAdapter: AuthAdapter<Account> = {
     async clearAccount(): Promise<unknown> {
@@ -12,22 +13,18 @@ export const unifiedAdapter: AuthAdapter<Account> = {
         const {username, password} = account;
 
         // 清理旧的 Cookie
-        await authApi.logout();
+        // await authApi.logout();
 
-        const keys = await authApi.getPublicKey();
-
-        let res;
-
-        if (keys.modulus && keys.exponent) {
-            await authApi.login(username, password, keys.modulus, keys.exponent);
-            res = await authApi.testToken();
-        }
-        return res;
+        return await UnifiedAuthApi.login(username, password);
     },
     async testToken(): Promise<boolean> {
         return await authApi.testToken();
     },
     async loadAccount() {
+        const syncAccount = userMgr.auth.getAccountSync();
+        if (syncAccount?.username && syncAccount?.password) {
+            return syncAccount;
+        }
         return userMgr.auth.getAccount();
     },
     async saveAccount(account: Account) {

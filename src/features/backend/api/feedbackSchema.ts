@@ -12,6 +12,8 @@ const publicFeedbackItemSchema = z.object({
     updatedAt: z.string(),
 });
 
+const myFeedbackItemSchema = publicFeedbackItemSchema.omit({userId: true});
+
 const feedbackItemSchema=publicFeedbackItemSchema.extend({
     userId:z.string(),
     contactType:z.string(),
@@ -26,6 +28,16 @@ export function washPublicFeedbackList(rawList:unknown):PublicFeedbackItemVM[]{
     for(const raw of rawList){
         const result=publicFeedbackItemSchema.safeParse(raw);
         if(result.success)out.push(result.data);
+    }
+    return out;
+}
+
+export function washMyFeedbackList(rawList: unknown): MyFeedbackItemVM[] {
+    if (!Array.isArray(rawList)) return [];
+    const out: MyFeedbackItemVM[] = [];
+    for (const raw of rawList) {
+        const result = myFeedbackItemSchema.safeParse(raw);
+        if (result.success) out.push(result.data);
     }
     return out;
 }
@@ -48,3 +60,4 @@ export function washFeedbackList(rawList: unknown): FeedbackItemVM[] {
 
 export type FeedbackItemVM = z.infer<typeof feedbackItemSchema>;
 export type PublicFeedbackItemVM = z.infer<typeof publicFeedbackItemSchema>;
+export type MyFeedbackItemVM = z.infer<typeof myFeedbackItemSchema>;

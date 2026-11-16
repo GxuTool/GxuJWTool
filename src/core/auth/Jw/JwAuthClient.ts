@@ -53,6 +53,7 @@ export const JwAuthClient = {
         return Boolean(saved.JSESSIONID?.value && saved.route?.value);
     },
 
+    /** @deprecated 这是直连，应该弃用 */
     async testTokenRaw(): Promise<boolean> {
         const res = await http.post("/kbcx/xskbcx_cxXsgrkb.html", {
             xnm: "2021",

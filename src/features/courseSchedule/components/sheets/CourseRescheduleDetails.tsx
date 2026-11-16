@@ -64,8 +64,6 @@ export function CourseRescheduleDetails({classId}: {classId: string}) {
 function RescheduleCard({record}: {record: any}) {
     const {type, before, after, reason, reasonCategory} = record;
     const {theme} = useTheme();
-    const isTimeSame = before.weeks === after.weeks && before.weekday === after.weekday;
-    const isSectionsSame = before.sections === after.sections;
     const isTeacherSame = before.teacher === after.teacher;
     const isVenueSame = before.venueName === after.venueName;
 
@@ -117,8 +115,8 @@ function RescheduleCard({record}: {record: any}) {
                         }}>
                         原安排
                     </UnText>
-                    {!isTimeSame && renderRow("calendar", `第${before.weeks}·周${before.weekday}`)}
-                    {!isSectionsSame && renderRow("clock-outline", before.sections)}
+                    {renderRow("calendar", `第${before.weeks}·周${before.weekday}`)}
+                    {renderRow("clock-outline", before.sections)}
                     {!isTeacherSame && renderRow("account-outline", before.teacher)}
                     {!isVenueSame && renderRow("office-building-outline", before.venueName)}
                 </Flex>
@@ -149,8 +147,8 @@ function RescheduleCard({record}: {record: any}) {
                         }}>
                         现安排
                     </UnText>
-                    {!isTimeSame && renderRow("calendar", `第${after.weeks}·周${after.weekday}`)}
-                    {!isSectionsSame && renderRow("clock-outline", after.sections)}
+                    {renderRow("calendar", `第${after.weeks}·周${after.weekday}`)}
+                    {renderRow("clock-outline", after.sections)}
                     {!isTeacherSame && renderRow("account-outline", after.teacher)}
                     {!isVenueSame && renderRow("office-building-outline", after.venueName)}
                 </Flex>

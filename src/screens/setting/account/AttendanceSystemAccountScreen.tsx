@@ -1,14 +1,17 @@
-import {ActivityIndicator, ScrollView, StyleSheet, View} from "react-native";
+import {ActivityIndicator, ScrollView, StyleSheet, TextInput, View} from "react-native";
 import {SafeAreaView} from "react-native-safe-area-context";
-import {Button, Image, Input, Text} from "@rneui/themed";
-import React, {useEffect, useMemo, useState} from "react";
+import {Button, Image, Input, Text, useTheme} from "@rneui/themed";
+import React, {useEffect, useMemo, useRef, useState} from "react";
 import {Icon} from "@/components/un-ui/Icon.tsx";
-import {UnPressable} from "@/components/un-ui";
+import {Flex, UnPressable, UnText} from "@/components/un-ui";
 import {Account, AuthStateMap} from "@/core/auth/auth.type.ts";
 import {AuthState} from "@/core/auth/createAuthCore.ts";
 import {useWebView} from "@/hooks/app.ts";
 import {useAttendanceAuth} from "@/core/auth/attendance/hooks/useAttendanceAuth.ts";
 import {useAttendanceAccount} from "@/core/auth/attendance/hooks/useAttendanceAccount.ts";
+import {UnGridInput} from "@/components/un-ui/UnGripInput.tsx";
+import  {FeatureCards, FeatureItem} from "@/screens/setting/account/components/FeatureCards.tsx";
+import {Color} from "@/shared/color.ts";
 
 function statusMeta(state: AuthState<Account>) {
     switch (state.status) {
@@ -23,8 +26,32 @@ function statusMeta(state: AuthState<Account>) {
     }
 }
 
+const ATT_FEATURES: FeatureItem[] = [
+    {
+        icon: "shield-account-outline",
+        title: "与「酷学途」数据完全同步",
+        desc: "对接学校课堂考勤系统，出勤记录、缺卡等状态与小程序实时一致。",
+    },
+    {
+        icon: "shield-check-outline",
+        title: "验证码内置 OCR 自动识别",
+        desc: "服务端智能解析图形验证码并自动填入，如偶遇误识或OCR服务不稳定，轻触图片即可切换。",
+    },
+    {
+        icon: "calendar-sync-outline",
+        title: "首页大课表实时状态联动",
+        desc: "考勤状态无缝嵌入日程表课程方块，签到进度与出勤状况一目了然，无需反复切屏。",
+    },
+    {
+        icon: "wifi-check",
+        title: "随时随地可查（免校园网）",
+        desc: "官方网页限制必须连接校园网，APP 能在校外流量下也能顺畅查询。",
+    },
+];
+
 export function AttendanceSystemAccountScreen() {
     const {openInWeb} = useWebView();
+    const {theme} = useTheme();
 
     const {username, password, setPassword, hydrating, saveAccount} = useAttendanceAccount();
     const {authState, loading, login, refreshCaptcha, captchaUri, captchaLoading, captchaCode, setCaptchaCode} =
@@ -77,6 +104,7 @@ export function AttendanceSystemAccountScreen() {
                 kind: "success",
                 title: "登录成功",
             });
+            await saveAccount(u, p);
         } catch (error: any) {
             setResult({
                 kind: "error",
@@ -87,6 +115,8 @@ export function AttendanceSystemAccountScreen() {
             await refreshCaptcha();
         }
     }
+
+    const pwdInputRef = useRef<TextInput>(null);
 
     return (
         <SafeAreaView style={styles.container} edges={["bottom"]}>
@@ -196,20 +226,34 @@ export function AttendanceSystemAccountScreen() {
 
                     {/* ── 按钮区 ── */}
                     <View style={styles.actions}>
-                        <Button onPress={handleLogin} disabled={busy} loading={loading}>
+                        <Button
+                            onPress={handleLogin}
+                            disabled={busy}
+                            loading={busy}
+                            radius={"lg"}
+                            buttonStyle={{height: 40, gap: 10}}>
                             登录
                         </Button>
                         <Button
-                            type="outline"
                             onPress={() => openInWeb("考勤系统", {uri: "https://yktuipweb.gxu.edu.cn/#/StudentHome"})}
-                            disabled={busy}>
+                            disabled={busy}
+                            radius="lg"
+                            buttonStyle={{
+                                height: 40,
+                                gap: 10,
+                                backgroundColor: Color(theme.colors.primary).setAlpha(
+                                    theme.mode === "light" ? 0.12 : 0.2,
+                                ).rgbaString,
+                            }}
+                            titleStyle={{
+                                color: theme.colors.primary,
+                                fontSize: 14,
+                            }}>
                             在浏览器打开考勤系统（全天需要校园网）
                         </Button>
                     </View>
 
-                    <Text style={styles.note}>
-                        仅用于工具获取考勤信息{"\n"}图片中的验证码由OCR识别后自动填入{"\n"}若OCR不可用请手动输入
-                    </Text>
+                    <FeatureCards authState={authState} items={ATT_FEATURES} />
                 </View>
             </ScrollView>
         </SafeAreaView>
@@ -313,7 +357,6 @@ const styles = StyleSheet.create({
         borderRadius: 4,
     },
     actions: {
-        marginTop: 8,
         gap: 10,
     },
     note: {
