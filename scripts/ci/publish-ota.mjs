@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {execFileSync} from "node:child_process";
-import {getObjectJson, putObject} from "./cos.mjs";
+import {putObject} from "./cos.mjs";
 import {gitLabRequest, hasGitLabApi} from "./gitlab.mjs";
 import {createOrUpdateOtaRelease} from "./gitlab-release.mjs";
 import {git, ROOT, verifyOta} from "./ota-preflight.mjs";
@@ -86,7 +86,7 @@ async function main() {
         throw new Error("缺少 GitLab API 配置，无法创建 Release");
     }
     const {manifest, entry, appVersionCode, apkCommit, base} = await verifyOta(pkg, channel, () =>
-        phase === "publish" ? getObjectJson(MANIFEST_KEY) : fetchJson(pkg.versionJsonUrl),
+        fetchJson(pkg.versionJsonUrl),
     );
     const checkScope = apkCommit ? "底包累计检查" : "旧底包本次变更检查";
     console.log(`[OTA] ${channel}/${appVersionCode} 预检通过，${checkScope}，比较基线 ${base}`);
