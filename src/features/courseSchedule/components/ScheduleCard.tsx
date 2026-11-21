@@ -25,6 +25,7 @@ import {ExamWithMeta} from "@/features/examInfo/type/exam.types.ts";
 import {useTimelineLayers} from "@/features/courseSchedule/hooks/useTimelineLayers.tsx";
 import {useShift} from "../hooks/detail/useShift";
 import {timelineEvents} from "../utils/timelineEvents";
+import {SolarTermBadge} from "./SolarTerms/SolarTermBadge";
 
 // 菜单的类型
 export type SheetState =
@@ -151,6 +152,7 @@ export function ScheduleCard() {
                             ),
                         )}
                     </UnPressable>
+                    <SolarTermBadge />
                 </Flex>
                 <Flex gap={15} justify="flex-end">
                     <UnPressable
