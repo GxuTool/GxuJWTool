@@ -1,105 +1,142 @@
 import {useEffect, useMemo, useState} from "react";
-import {isAxiosError} from "axios";
-import type {SelectedCourse} from "gxu-tool-adapters/jw";
 import {useJwAccount} from "@/core/auth/Jw/hooks/useJwAccount.ts";
-import {ensureJwAuthenticated} from "@/core/auth/Jw/JwMachine.ts";
-import type {ApiResponse} from "@/core/type/global.ts";
-import {backendHttp} from "@/features/backend/api";
-import {selectedCourseApi} from "@/features/selectedCourse/api";
-import {selectedCourseRepo} from "@/features/selectedCourse/repo/SelectedCourseRepo.ts";
-import {mmkv} from "@/store/mmkv.ts";
-import {electiveProgressSchema, getElectiveCourseRows, getElectiveSummary, type ElectiveProgress} from "../utils";
+import {userProfileRepo} from "@/core/repo/userProfileRepo.ts";
+import {getExamScore} from "@/features/examScore/api";
+import {scoreRepo} from "@/features/examScore/repo/ScoreRepo.ts";
+import type {ScoreRepo} from "@/features/examScore/type";
+import {useSelectedCourses} from "@/features/selectedCourse/hooks/useSelectedCourses.ts";
 
 const ALL_SELECTED_COURSES = {kind: "all"} as const;
+const DEFAULT_GRADE = 2025;
 
-interface StrategyData {
-    studentId: string;
-    progress: ElectiveProgress | null;
-    selected: SelectedCourse[];
-    error: string | null;
+export interface PassedScore {
+    courseName: string;
+    score: number;
 }
 
-/** 获取当前账号的校选课计算结果，并校验服务端返回的学号。 */
-async function fetchProgress(studentId: string, signal: AbortSignal) {
-    if (!(await ensureJwAuthenticated())) throw new Error("教务系统未登录，请先登录教务账号");
-    const {data} = await backendHttp.get<ApiResponse<unknown>>("/jw/elective-progress", {timeout: 30000, signal});
-    if (data?.code !== 200) throw new Error(data?.message || "校选课进度获取失败");
-    const result = electiveProgressSchema.safeParse(data.data);
-    if (!result.success) throw new Error("校选课进度数据格式异常，请稍后重试");
-    if (result.data.studentId !== studentId) throw new Error("返回结果与当前教务账号不一致，请重新登录");
-    return result.data;
+function passedScores(scores: ScoreRepo[]): PassedScore[] {
+    return scores
+        .filter(item => item.score >= 60)
+        .map(item => ({
+            courseName: item.course_name,
+            score: Number(item.score),
+        }));
 }
 
-/** 校选课查漏仍以原选课记录展示明细，成绩匹配、学分和毕业资格由后端计算。 */
+function errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : "校选课查漏数据加载失败";
+}
+
+/**
+ * 校选课查漏的数据入口。
+ * 已选课程和成绩均先使用本地缓存再静默刷新；个人信息缺失时降级使用默认培养方案。
+ */
 export function useElectiveStrategyData() {
     const {username, hydrating} = useJwAccount();
-    const studentId = username.trim();
-    const [state, setState] = useState<StrategyData | null>(null);
+    const selectedCourseState = useSelectedCourses(ALL_SELECTED_COURSES, {
+        enabled: !hydrating && Boolean(username),
+    });
+    const courses = useMemo(
+        () => selectedCourseState.courses.filter(course => course.selectionType === "通识选修课"),
+        [selectedCourseState.courses],
+    );
+
+    const [scores, setScores] = useState<PassedScore[]>([]);
+    const [userGrade, setUserGrade] = useState(DEFAULT_GRADE);
+    const [loading, setLoading] = useState(false);
+    const [refreshing, setRefreshing] = useState(false);
+    const [scoreError, setScoreError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (hydrating || !studentId) return;
-        const controller = new AbortController();
-        const {signal} = controller;
-        const cacheKey = `elective-progress:v1:${encodeURIComponent(studentId)}`;
+        let active = true;
 
-        const load = async () => {
-            let selected: SelectedCourse[] = [];
-            try {
-                selected = await selectedCourseRepo.getList(studentId, ALL_SELECTED_COURSES);
-                const cached = electiveProgressSchema.safeParse(mmkv.getObject<unknown>(cacheKey));
-                if (!signal.aborted && cached.success && cached.data.studentId === studentId) {
-                    setState({studentId, selected, progress: cached.data, error: null});
-                }
-            } catch (cause) {
-                console.warn("[校选课查漏] 读取缓存失败", cause);
-            }
-            if (signal.aborted) return;
+        if (hydrating) return () => undefined;
+        if (!username) {
+            setScores([]);
+            setUserGrade(DEFAULT_GRADE);
+            setLoading(false);
+            setRefreshing(false);
+            setScoreError("未找到当前教务账号");
+            return () => undefined;
+        }
 
-            // 聚合接口不含教务原始课程分类。保留原列表查询以展示原文及顺序。
-            const [progress, courses] = await Promise.allSettled([
-                fetchProgress(studentId, signal),
-                selectedCourseApi.getList(ALL_SELECTED_COURSES),
+        const initialize = async () => {
+            setLoading(true);
+            setScoreError(null);
+
+            const [profileResult, cachedScoreResult] = await Promise.allSettled([
+                userProfileRepo.get(username),
+                scoreRepo.getList("", ""),
             ]);
-            if (signal.aborted) return;
-            if (courses.status === "fulfilled") selected = courses.value.items;
-            if (progress.status === "rejected") throw progress.reason;
-            if (courses.status === "rejected" && !selected.length && progress.value.courses.length)
-                throw courses.reason;
-            setState({studentId, selected, progress: progress.value, error: null});
+            if (!active) return;
 
+            if (profileResult.status === "fulfilled") {
+                const grade = Number(profileResult.value?.grade);
+                setUserGrade(Number.isInteger(grade) && grade > 0 ? grade : DEFAULT_GRADE);
+            } else {
+                // 个人信息只决定培养方案；读取失败时允许页面继续使用默认年级。
+                console.error("[校选课查漏] 读取个人信息失败，已使用默认年级", profileResult.reason);
+                setUserGrade(DEFAULT_GRADE);
+            }
+
+            if (cachedScoreResult.status === "fulfilled") {
+                setScores(passedScores(cachedScoreResult.value));
+            } else {
+                // 本地缓存失败不阻断远端刷新。
+                console.error("[校选课查漏] 读取本地成绩失败", cachedScoreResult.reason);
+            }
+            setLoading(false);
+
+            setRefreshing(true);
             try {
-                mmkv.set(cacheKey, progress.value);
-                if (courses.status === "fulfilled") await selectedCourseRepo.replaceAll(studentId, selected);
+                const response = await getExamScore("", "", 1, 1000);
+                const items = response?.data?.items;
+                if (!Array.isArray(items)) throw new Error("考试成绩接口返回的数据格式异常");
+
+                const syncedAt = Math.floor(Date.now() / 1000);
+                const normalized = items.map(item => ({...item, updated_at: syncedAt}));
+                if (active) {
+                    setScores(passedScores(normalized));
+                    setScoreError(null);
+                }
+
+                await scoreRepo.upsert(normalized);
             } catch (cause) {
-                console.warn("[校选课查漏] 保存缓存失败", cause);
+                console.error("[校选课查漏] 刷新成绩失败", cause);
+                if (active) setScoreError(errorMessage(cause));
+            } finally {
+                if (active) setRefreshing(false);
             }
         };
 
-        load().catch((cause: unknown) => {
-            if (signal.aborted) return;
-            const error =
-                (isAxiosError<{message?: string}>(cause) && cause.response?.data?.message) ||
-                (cause instanceof Error ? cause.message : "校选课查漏数据加载失败");
-            setState(previous =>
-                previous?.studentId === studentId && previous.progress
-                    ? previous
-                    : {studentId, selected: [], progress: null, error},
-            );
+        initialize().catch(cause => {
+            console.error("[校选课查漏] 初始化失败", cause);
+            if (active) {
+                setLoading(false);
+                setRefreshing(false);
+                setScoreError(errorMessage(cause));
+            }
         });
-        return () => controller.abort();
-    }, [hydrating, studentId]);
 
-    const current = !hydrating && studentId && state?.studentId === studentId ? state : null;
-    const progress = current?.progress;
-    const stats = useMemo(() => (progress ? getElectiveSummary(progress) : null), [progress]);
-    const courses = useMemo(
-        () => (current?.progress ? getElectiveCourseRows(current.selected, current.progress) : []),
-        [current],
-    );
+        return () => {
+            active = false;
+        };
+    }, [hydrating, username]);
+
+    const fatalCourseError = selectedCourseState.error && courses.length === 0 ? selectedCourseState.error : null;
+    const fatalScoreError = scoreError && scores.length === 0 ? scoreError : null;
+
     return {
-        stats,
         courses,
-        loading: hydrating || (!!studentId && !current),
-        error: !hydrating && !studentId ? "未找到当前教务账号" : current?.error,
+        scores,
+        userGrade,
+        loading:
+            hydrating ||
+            loading ||
+            selectedCourseState.loading ||
+            (courses.length === 0 && selectedCourseState.refreshing) ||
+            (scores.length === 0 && refreshing),
+        refreshing: refreshing || selectedCourseState.refreshing,
+        error: fatalCourseError ?? fatalScoreError,
     };
 }
