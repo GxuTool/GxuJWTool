@@ -8,6 +8,7 @@ import {AuthStateMap} from "@/core/auth/auth.type.ts";
 
 export const usePhysicalExperiment = (scope: ScheduleScope | null) => {
     const {authState} = useUnifiedAuth();
+    const enable = authState.status === AuthStateMap.Authenticated && Boolean(mmkv.getString("x-cas-cookie"));
     const adapter: ScopedAdapter<ScheduleScope, PhysicsExperiment> = {
         fetchRemote: async (): Promise<PhysicsExperiment> => {
             const cookie = mmkv.getString("x-cas-cookie");
@@ -32,5 +33,5 @@ export const usePhysicalExperiment = (scope: ScheduleScope | null) => {
         },
     };
 
-    return useScopedQuery(scope, adapter);
+    return useScopedQuery(scope, adapter, enable);
 };

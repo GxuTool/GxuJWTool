@@ -18,8 +18,9 @@ export interface ScopedQuery<T> {
  * adapter中要有1.key规则，2.读缓存和写缓存的函数和3.调远程API的函数
  * @param scope
  * @param adapter
+ * @param enable
  */
-export function useScopedQuery<S, T>(scope: S | null, adapter: ScopedAdapter<S, T>) {
+export function useScopedQuery<S, T>(scope: S | null, adapter: ScopedAdapter<S, T>, enable = true) {
     const key = scope ? adapter.getKey(scope) : null;
 
     const [queryState, setQueryState] = useState<ScopedQuery<T> & {scopeKey: string | null}>({
@@ -48,7 +49,7 @@ export function useScopedQuery<S, T>(scope: S | null, adapter: ScopedAdapter<S, 
 
     useEffect(() => {
         const target = latestRef.current.scope;
-        if (!target || !key) return;
+        if (!target || !key || !enable) return;
 
         let active = true;
         let latestRequest = 0;
@@ -82,7 +83,7 @@ export function useScopedQuery<S, T>(scope: S | null, adapter: ScopedAdapter<S, 
                     throw new Error("未取得数据，请检查登录状态或后端响应");
                 }
 
-                update({data:result, status: "success", error: null});
+                update({data: result, status: "success", error: null});
                 try {
                     if (active && request === latestRequest)
                         latestRef.current.adapter.writeCache(target, result, Date.now());
@@ -101,7 +102,7 @@ export function useScopedQuery<S, T>(scope: S | null, adapter: ScopedAdapter<S, 
             active = false;
             refreshRef.current = async () => {};
         };
-    }, [key, cachedData]);
+    }, [key, cachedData, enable]);
 
     // 在新 scope 的首帧隐藏旧数据；对象引用变化不会触发重新查询。
     let query: ScopedQuery<T>;
@@ -110,7 +111,7 @@ export function useScopedQuery<S, T>(scope: S | null, adapter: ScopedAdapter<S, 
     } else if (queryState.scopeKey === key) {
         query = queryState;
     } else {
-        query = {data: cachedData, status: "loading", error: null};
+        query = {data: cachedData, status: enable ? "loading" : "idle", error: null};
     }
 
     const refresh = useCallback(() => refreshRef.current(), []);
