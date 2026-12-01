@@ -3,7 +3,7 @@ import {AppState, Pressable, Text} from "react-native";
 import {useFocusEffect} from "@react-navigation/native";
 import {Icon} from "@/components/un-ui/Icon";
 import {mmkv} from "@/store/mmkv";
-import {beijingDate, getCachedSolarTerm, loadSolarTerm, type SolarTerm, termColors,} from "./solarTerms";
+import {beijingDate, getCachedSolarTerm, loadSolarTerm, type SolarTerm} from "./solarTerms";
 import {SolarTermsModal} from "./SolarTermsModal";
 
 const lastShown = "solarTerms.lastShownDate";
@@ -55,7 +55,7 @@ export function SolarTermBadge() {
     );
 
     if (!term) return null;
-    const colors = termColors[term.name];
+    const colors = term.colors;
     return (
         <>
             <Pressable
