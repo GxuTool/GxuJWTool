@@ -37,7 +37,14 @@ export const useScheduleCardData = (year: number, term: number) => {
     const scheduleQuery = usePersonalCourseData(scope);
     const examQuery = useExamInfo(scope);
     const {records, refresh: attendanceRefresh, loading: attendanceLoading} = useRecord(scope);
-    const {data: physicalData} = usePhysicalExperiment(scope);
+
+    const hasPhysicsExperiment = useMemo(
+        () => Boolean(scheduleQuery.schedule?.theoryList.some(c => c.courseName?.includes("物理实验"))),
+        [scheduleQuery.schedule],
+    );
+
+    const {data: physicalData} = usePhysicalExperiment(hasPhysicsExperiment ? scope : null);
+
     const practiceList = scheduleQuery.schedule?.practiceList;
     const attendanceItems = useMemo(() => normalizeAttendanceRecords(records, startDay), [records, startDay]);
 
