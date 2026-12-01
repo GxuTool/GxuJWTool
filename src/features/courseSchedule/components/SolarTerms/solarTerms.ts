@@ -43,14 +43,9 @@ export interface SolarTerm {
 const SOLAR_TERMS_URL = "https://gxutool.unde.site/static/solar-terms.json";
 const SOLAR_TERMS_CACHE_KEY = "solarTerms.remoteCache";
 
-const SOLAR_TERM_BY_SECTOR: readonly SolarTermName[] = [
-    "春分", "清明", "谷雨", "立夏", "小满", "芒种",
-    "夏至", "小暑", "大暑", "立秋", "处暑", "白露",
-    "秋分", "寒露", "霜降", "立冬", "小雪", "大雪",
-    "冬至", "小寒", "大寒", "立春", "雨水", "惊蛰",
-];
 
 const solarTermPayloadSchema = z.object({
+    dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(1),
     icon: z.string().min(1),
     description: z.string().min(1),
     poem: z.object({
@@ -68,31 +63,17 @@ const solarTermCacheSchema = z.object({
     terms: z.unknown(),
 });
 
-function sunApparentLongitude(ms: number): number {
-    const jd = ms / 86_400_000 + 2440587.5 + 69 / 86_400;
-    const t = (jd - 2451545.0) / 36525;
-    const rad = Math.PI / 180;
-    const l0 = 280.46646 + 36000.76983 * t + 0.0003032 * t * t;
-    const m = (357.52911 + 35999.05029 * t - 0.0001537 * t * t) * rad;
-    const c =
-        (1.914602 - 0.004817 * t - 0.000014 * t * t) * Math.sin(m) +
-        (0.019993 - 0.000101 * t) * Math.sin(2 * m) +
-        0.000289 * Math.sin(3 * m);
-    const omega = (125.04 - 1934.136 * t) * rad;
-    const lambda = l0 + c - 0.00569 - 0.00478 * Math.sin(omega);
-    return ((lambda % 360) + 360) % 360;
-}
-
-export function getSolarTermName(day: string): SolarTermName | null {
-    const t0 = Date.parse(day + "T00:00:00+08:00");
-    if (Number.isNaN(t0)) return null;
-    const s0 = Math.floor(sunApparentLongitude(t0) / 15);
-    const s1 = Math.floor(sunApparentLongitude(t0 + 86_400_000) / 15);
-    return s0 === s1 ? null : SOLAR_TERM_BY_SECTOR[s1];
-}
-
 function toSolarTerm(name: SolarTermName, payload?: SolarTermPayload): SolarTerm | null {
-    return payload ? {name, ...payload, icon: payload.icon as MaterialDesignIconsIconName} : null;
+    if (!payload) return null;
+    const {dates: _dates, ...rest} = payload;
+    return {name, ...rest, icon: rest.icon as MaterialDesignIconsIconName};
+}
+
+function matchTerm(terms: SolarTermMap, day: string): SolarTerm | null {
+    for (const [name, payload] of Object.entries(terms)) {
+        if (payload?.dates.includes(day)) return toSolarTerm(name as SolarTermName, payload);
+    }
+    return null;
 }
 
 function parseSolarTermMap(raw: unknown): SolarTermMap | null {
@@ -124,21 +105,20 @@ async function fetchRemoteTerms(): Promise<SolarTermMap | null> {
     }
 }
 
-export function getCachedSolarTerm(name: SolarTermName): SolarTerm | null {
-    return toSolarTerm(name, readCache()?.terms[name]);
+export function getCachedSolarTerm(day: string): SolarTerm | null {
+    const cache = readCache();
+    return cache ? matchTerm(cache.terms, day) : null;
 }
 
-export async function loadSolarTerm(day: string, name: SolarTermName): Promise<SolarTerm | null> {
+export async function loadSolarTerm(day: string): Promise<SolarTerm | null> {
     const cache = readCache();
-    if (cache?.fetchedDay === day) {
-        return toSolarTerm(name, cache.terms[name]);
-    }
+    if (cache?.fetchedDay === day) return matchTerm(cache.terms, day);
     const remote = await fetchRemoteTerms();
     if (remote) {
         mmkv.set(SOLAR_TERMS_CACHE_KEY, {fetchedDay: day, terms: remote});
-        return toSolarTerm(name, remote[name]);
+        return matchTerm(remote, day);
     }
-    return toSolarTerm(name, cache?.terms[name]);
+    return cache ? matchTerm(cache.terms, day) : null;
 }
 
 export function beijingDate(now = Date.now()) {

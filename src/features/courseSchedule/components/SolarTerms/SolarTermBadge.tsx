@@ -3,16 +3,13 @@ import {AppState, Pressable, Text} from "react-native";
 import {useFocusEffect} from "@react-navigation/native";
 import {Icon} from "@/components/un-ui/Icon";
 import {mmkv} from "@/store/mmkv";
-import {beijingDate, getCachedSolarTerm, getSolarTermName, loadSolarTerm, type SolarTerm, termColors,} from "./solarTerms";
+import {beijingDate, getCachedSolarTerm, loadSolarTerm, type SolarTerm, termColors,} from "./solarTerms";
 import {SolarTermsModal} from "./SolarTermsModal";
 
 const lastShown = "solarTerms.lastShownDate";
 
 export function SolarTermBadge() {
-    const [term, setTerm] = useState<SolarTerm | null>(() => {
-        const name = getSolarTermName(beijingDate());
-        return name ? getCachedSolarTerm(name) : null;
-    });
+    const [term, setTerm] = useState<SolarTerm | null>(() => getCachedSolarTerm(beijingDate()));
     const [visible, setVisible] = useState(false);
 
     useFocusEffect(
@@ -29,18 +26,13 @@ export function SolarTermBadge() {
 
             async function refresh() {
                 const today = beijingDate();
-                const termName = getSolarTermName(today);
-                if (!termName) {
-                    setTerm(null);
-                    return;
-                }
 
-                const cached = getCachedSolarTerm(termName);
+                const cached = getCachedSolarTerm(today);
                 if (cached) {
                     applyTerm(today, cached);
                 }
 
-                const loaded = await loadSolarTerm(today, termName);
+                const loaded = await loadSolarTerm(today);
                 if (cancelled) return;
                 applyTerm(today, loaded);
             }
