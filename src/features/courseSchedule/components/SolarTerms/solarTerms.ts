@@ -26,6 +26,8 @@ const SOLAR_TERMS_CACHE_KEY = "solarTerms.remoteCache";
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 //默认立冬的颜色
 const DEFAULT_TERM_COLORS = {surface: "#DCE1EB", accent: "#526482", ink: "#303D53"};
+// 开发期配色：__DEV__ 时覆盖服务器下发的所有 colors；发行版仍用服务器颜色
+const DEV_COLORS = {surface: "#DCE1EB", accent: "#526482", ink: "#303D53"};
 
 const solarTermPayloadSchema = z.object({
     dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(1),
@@ -50,7 +52,12 @@ const solarTermCacheSchema = z.object({
 function toSolarTerm(name: SolarTermName, payload?: SolarTermPayload): SolarTerm | null {
     if (!payload) return null;
     const {dates: _dates, ...rest} = payload;
-    return {name, ...rest, icon: rest.icon as MaterialDesignIconsIconName};
+    return {
+        name,
+        ...rest,
+        icon: rest.icon as MaterialDesignIconsIconName,
+        colors: __DEV__ ? DEV_COLORS : rest.colors,
+    };
 }
 
 function matchTerm(terms: SolarTermMap, day: string): SolarTerm | null {
