@@ -3,7 +3,7 @@ import {AppState, Pressable, Text} from "react-native";
 import {useFocusEffect} from "@react-navigation/native";
 import {Icon} from "@/components/un-ui/Icon";
 import {mmkv} from "@/store/mmkv";
-import {beijingDate, getCachedSolarTerm, loadSolarTerm, type SolarTerm} from "./solarTerms";
+import {beijingDate, getCachedSolarTerm, loadSolarTerm, type SolarTerm,isSolarTerm} from "./solarTerms";
 import {SolarTermsModal} from "./SolarTermsModal";
 
 const lastShown = "solarTerms.lastShownDate";
@@ -60,7 +60,7 @@ export function SolarTermBadge() {
         <>
             <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`查看${term.name}节气介绍`}
+                accessibilityLabel={isSolarTerm(term.name) ? `查看${term.name}节气介绍` : `查看${term.name}介绍`}
                 hitSlop={{top: 10, bottom: 10, left: 3, right: 3}}
                 onPress={() => setVisible(true)}
                 style={{

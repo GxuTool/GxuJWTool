@@ -1,5 +1,5 @@
 import type {MaterialDesignIconsIconName} from "@react-native-vector-icons/material-design-icons";
-import axios from "axios";
+import {backendHttp} from "@/features/backend/api";
 import {z} from "zod";
 import {mmkv} from "@/store/mmkv";
 
@@ -10,7 +10,7 @@ export const solarTermNames = [
     "立冬", "小雪", "大雪", "冬至", "小寒", "大寒",
 ] as const;
 
-export type SolarTermName = (typeof solarTermNames)[number];
+export type SolarTermName = string;
 
 export interface SolarTerm {
     name: SolarTermName;
@@ -20,7 +20,7 @@ export interface SolarTerm {
     poem: {lines: string[]; author: string; title: string};
 }
 
-const SOLAR_TERMS_URL = "https://gxutool.unde.site/static/solar-terms.json";
+const SOLAR_TERMS_URL = "https://api.tool.gxutech.xyz/event-timeline/public";
 const SOLAR_TERMS_CACHE_KEY = "solarTerms.remoteCache";
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
@@ -42,12 +42,16 @@ const solarTermPayloadSchema = z.object({
 });
 
 type SolarTermPayload = z.infer<typeof solarTermPayloadSchema>;
-type SolarTermMap = Partial<Record<SolarTermName, SolarTermPayload>>;
+type SolarTermMap = Partial<Record<string, SolarTermPayload>>;
 
 const solarTermCacheSchema = z.object({
     fetchedDay: z.string(),
     terms: z.unknown(),
 });
+
+export function isSolarTerm(name: string): boolean {
+    return (solarTermNames as readonly string[]).includes(name);
+}
 
 function toSolarTerm(name: SolarTermName, payload?: SolarTermPayload): SolarTerm | null {
     if (!payload) return null;
@@ -71,10 +75,9 @@ function parseSolarTermMap(raw: unknown): SolarTermMap | null {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
     const out: SolarTermMap = {};
     for (const [key, value] of Object.entries(raw)) {
-        if (!(solarTermNames as readonly string[]).includes(key)) continue;
         const parsed = solarTermPayloadSchema.safeParse(value);
         if (parsed.success) {
-            out[key as SolarTermName] = parsed.data;
+            out[key] = parsed.data;
         }
     }
     return Object.keys(out).length > 0 ? out : null;
@@ -89,7 +92,7 @@ function readCache(): {fetchedDay: string; terms: SolarTermMap} | null {
 
 async function fetchRemoteTerms(): Promise<SolarTermMap | null> {
     try {
-        const {data} = await axios.get<unknown>(SOLAR_TERMS_URL, {timeout: 10_000});
+        const {data} = await backendHttp.get<unknown>("/event-timeline/public");
         return parseSolarTermMap(data);
     } catch {
         return null;

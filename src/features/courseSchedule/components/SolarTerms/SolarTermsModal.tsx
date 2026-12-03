@@ -1,7 +1,6 @@
 import {Modal, Pressable, ScrollView, Text, View} from "react-native";
 import Svg, {Defs, LinearGradient, Path, Stop} from "react-native-svg";
-
-import {type SolarTerm} from "./solarTerms";
+import {type SolarTerm,isSolarTerm} from "./solarTerms";
 
 export const SolarTermsModal = ({
     term,
@@ -80,7 +79,7 @@ export const SolarTermsModal = ({
                         style={{flexGrow: 0}}
                         contentContainerStyle={{paddingHorizontal: 20, paddingTop: 14, paddingBottom: 22}}>
                         <Text style={{textAlign: "center", fontSize: 15, lineHeight: 23, color: colors.ink}}>
-                            今天是二十四节气中的{" "}
+                            {isSolarTerm(term.name) ? "今天是二十四节气中的" : "今天是"}{" "}
                             <Text style={{fontWeight: "700", color: colors.accent}}>{term.name}</Text>。
                         </Text>
                         <Text
@@ -145,7 +144,9 @@ export const SolarTermsModal = ({
                                     lineHeight: 18,
                                     color: colors.accent,
                                 }}>
-                                ——{term.poem.author}《{term.poem.title}》
+                                {term.poem.author
+                                    ? `——${term.poem.author}${term.poem.title}`
+                                    : `——${term.poem.title}`}
                             </Text>
                         </View>
                     </ScrollView>
