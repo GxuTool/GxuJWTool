@@ -71,7 +71,7 @@ export function useTimelineLayers(
                 itemRender: item => (
                     <NewCourseItem
                         item={item}
-                        isRescheduled={item.raw.isRescheduled}
+                        isRescheduled={item.isRescheduled}
                         onPress={() => actionRef.current.onCoursePress(item)}
                     />
                 ),
@@ -128,11 +128,5 @@ export function useTimelineLayers(
             });
         }
         return layers;
-    }, [
-        courses,
-        holidays,
-        examItems,
-        customItems,
-        conflictStore,
-    ]);
+    }, [courses, holidays, examItems, customItems, conflictStore]);
 }

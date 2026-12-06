@@ -1,13 +1,20 @@
-import React, {lazy} from "react";
+import React, {lazy, useMemo} from "react";
 import {createNativeStackNavigator, type NativeStackNavigationProp} from "@react-navigation/native-stack";
 import type {ParamListBase} from "@react-navigation/native";
 import {Color} from "@/shared/color.ts";
 import {Button, useTheme} from "@rneui/themed";
 import {useWebView} from "@/hooks/app.ts";
 import {useUserConfig} from "@/hooks/useUserConfig.ts";
+import {todoDetailSurface, todoToneSwatches} from "@/features/todoList/theme/todoDetailPalette";
 import {RescheduleNotificationScreen} from "@/features/notification/screen/RescheduleNotificationScreen.tsx";
 
 const Stack = createNativeStackNavigator();
+const TodoHomeScreen = lazy(() =>
+    import("@/features/todoList/screens/TodoHomeScreen").then(m => ({default: m.TodoHomeScreen})),
+);
+const TodoDetailScreen = lazy(() =>
+    import("@/features/todoList/screens/TodoDetailScreen").then(m => ({default: m.TodoDetailScreen})),
+);
 
 /** 空闲教室第一屏的 header：跳转缓存管理。定义在组件外，避免每次渲染生成新的组件类型。 */
 function emptyClassroomOptions({navigation}: {navigation: NativeStackNavigationProp<ParamListBase>}) {
@@ -26,6 +33,8 @@ function emptyClassroomOptions({navigation}: {navigation: NativeStackNavigationP
 
 export function ToolboxStack() {
     const {theme} = useTheme();
+    const {primary} = theme.colors;
+    const detailSurface = useMemo(() => todoDetailSurface(primary, todoToneSwatches(primary)[0]), [primary]);
     const {store} = useUserConfig();
     const bgOpacity = store(s => s.theme.bgOpacity);
     const {openInJw} = useWebView();
@@ -72,6 +81,22 @@ export function ToolboxStack() {
             />
 
             {/*  工具  */}
+            <Stack.Screen
+                name="TodoHome"
+                component={TodoHomeScreen}
+                options={{title: "待办事项", headerRight: () => null}}
+            />
+            <Stack.Screen
+                name="TodoListDetail"
+                component={TodoDetailScreen}
+                options={{
+                    title: "待办事项",
+                    headerRight: () => null,
+                    headerStyle: {backgroundColor: detailSurface.headerBg},
+                    headerTintColor: detailSurface.textPrimary,
+                    contentStyle: {backgroundColor: detailSurface.pageBg},
+                }}
+            />
             <Stack.Screen
                 name="courseScheduleQuery"
                 component={lazy(() =>

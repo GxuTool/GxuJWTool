@@ -4,10 +4,8 @@ import {FormProvider, useForm} from "react-hook-form";
 import {useNavigation} from "@react-navigation/native";
 import * as FormItem from "@/features/feedback/components/formItem";
 import {userMgr} from "@/js/mgr/user.ts";
-import pkg from "../../../../package.json";
+import {apkVersionName} from "@/core/appInfo.ts";
 import {feedbackApi} from "@/features/backend/api/feedback.ts";
-
-const APP_VERSION = pkg.version.split(" ")[0];
 
 export class FeedbackForm {
     type: string;
@@ -58,7 +56,8 @@ export function FeedbackView() {
             contactType: data.contactType,
             contact: data.contact,
             deviceModel: (Platform.constants as {Model?: string}).Model ?? "unknown",
-            appVersion: APP_VERSION,
+            appVersion: apkVersionName,
+            // TODO: 预留 OTA 版本，后端支持后追加 otaVersion: getCurrentOTAVersionCode()
         };
         try {
             setSubmitting(true);

@@ -1,14 +1,9 @@
-import {useEffect, useState} from "react";
 import type {Reschedule} from "gxu-tool-adapters/jw";
-import {fetchReschedules} from "../../api/reschedules";
+import {useRescheduleStore} from "@/features/courseSchedule/stores/rescheduleStore";
 
-/** 详情区块按教学班挂载时发起查询，null 表示正在加载。 */
-export function useReschedules(classId: string) {
-    const [records, setRecords] = useState<Reschedule[] | "error" | null>(null);
+const EMPTY: Reschedule[] = [];
 
-    useEffect(() => {
-        fetchReschedules(classId).then(setRecords, () => setRecords("error"));
-    }, [classId]);
-
-    return records;
+/** 从课表缓存同步到 store 的调课记录中按教学班读取。 */
+export function useReschedules(classId: string): Reschedule[] {
+    return useRescheduleStore(s => s.byClassId[classId] ?? EMPTY);
 }

@@ -58,6 +58,7 @@ export interface ScheduleTableItem<T = any, K extends string = string> {
     seat?: string;
     status?: number;
     isShift?: boolean;
+    isRescheduled?: boolean;
     qq?: string;
     /**
      * @deprecated 请不要用完全透传的原始数据。。。

@@ -3,7 +3,9 @@
 ## 版本号
 
 - App 版本：`package.json.versionCode` 和 `android/app/build.gradle` 的 `versionCode` 必须一致。
-- App 版本名由 `package.json.version` 提供，例如 `2.2.0`。打包时由发布分支注入 OTA 通道。
+- App 版本名由 `package.json.version` 提供，例如 `2.2.0`；`android/app/build.gradle` 的 `versionName` 必须与之保持一致。
+- 客户端以**已安装 APK 的 `versionName`** 判断 OTA 渠道：含 `beta`（忽略大小写）走 beta 渠道，否则走 release 渠道。
+  因此 beta 整包的 `versionName` 必须带 `beta`（如 `2.2.0 beta`），正式包不得带。
 - OTA 版本号按同通道、同 APK 版本递增。
 - OTA 版本名示例为 `2.2.0-beta-103002` 和 `2.2.0-103002`。
 
@@ -89,6 +91,14 @@
 - 客户端一旦下载并写入 OTA 标记，删除 `version.json` 条目不会自动回滚。
 - 回滚方式：基于上一个版本代码重新打一个更高 `versionCode` 的 OTA，发到同一通道；客户端会覆盖。
 - 当前原生层没有崩溃回退逻辑，如果 OTA bundle 启动崩溃，用户可能一直卡住。发布前务必在真机测试包上验证。
+
+## 渠道修正
+
+- 客户端会记录已应用 OTA 的渠道；若记录渠道与 APK 渠道不一致（例如 release 包装了 beta OTA），启动时会直接下载目标渠道的最新 OTA 覆盖，允许 `versionCode` 比当前 OTA 低。
+- 原生层加载 OTA 时会再次校验 `ota_version` 里的渠道，不匹配则丢弃该 OTA，回退到 APK 内置代码。
+- `ota_version` 内容为 `otaVersionCode|appVersionCode|channel|versionName`；格式不符（含旧的两段格式）、渠道不符或 bundle 丢失都会删除标记。
+- 设置页「代码版本」显示原生实际加载的 OTA（内置时显示「内置」），已下载待重启的版本会单独提示。
+- 渠道判断依赖 APK 内的 `react-native-device-info`；没有该模块的旧 APK 无法自我修正，需要安装新整包。
 
 ## 排查
 

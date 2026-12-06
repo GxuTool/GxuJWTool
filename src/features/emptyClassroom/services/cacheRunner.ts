@@ -2,7 +2,7 @@ import {
     EmptyClassroomAuthError,
     EmptyClassroomCacheCanceledError,
     type EmptyClassroomDayRequest,
-    type EmptyClassroomFetchSession,
+    type FetchDayOptions,
 } from "../api";
 import type {DayPayload, LogicalTerm} from "../type";
 import {DAYS} from "../utils/constants";
@@ -32,8 +32,7 @@ export type CacheRunnerRepo = {
 export type CacheRunnerApi = {
     fetchDay: (
         range: EmptyClassroomDayRequest,
-        session: EmptyClassroomFetchSession,
-        onPeriod?: (day: number, period: number) => void,
+        options?: FetchDayOptions,
     ) => Promise<DayPayload>;
 };
 
@@ -46,12 +45,8 @@ export type CacheRunnerDeps = {
     beforeFirstRequest: () => void;
     onProgress?: (progress: CacheRunnerProgress) => void;
     onDaySaved?: (day: number, completedDays: number[]) => void;
-    shouldCancel: () => boolean;
-    /**
-     * 可选的共享请求上下文。store 传入同一个对象以共享鉴权与取消状态；
-     * 缺省时 runner 自建（供纯测试使用）。
-     */
-    session?: EmptyClassroomFetchSession;
+    /** 取消信号；abort 后中断在飞请求，并在天边界停止。 */
+    signal?: AbortSignal;
 };
 
 export type CacheRunResult = {
@@ -94,20 +89,12 @@ export async function runWeekCache(range: CacheRunnerRange, deps: CacheRunnerDep
         throw new EmptyClassroomAuthError();
     }
 
-    const session: EmptyClassroomFetchSession =
-        deps.session ??
-        ({
-            authRetried: false,
-            ensureAuth: deps.ensureAuth,
-            shouldCancel: deps.shouldCancel,
-        } satisfies EmptyClassroomFetchSession);
-
     let canceled = false;
     let firstDataRequest = true;
 
     for (let day = 1; day <= DAYS; day += 1) {
         if (completedDays.includes(day)) continue;
-        if (deps.shouldCancel()) {
+        if (deps.signal?.aborted) {
             canceled = true;
             break;
         }
@@ -119,13 +106,19 @@ export async function runWeekCache(range: CacheRunnerRange, deps: CacheRunnerDep
 
         let payload: DayPayload;
         try {
-            payload = await deps.api.fetchDay({...range, day}, session, (progressDay, period) => {
-                deps.onProgress?.({
-                    day: progressDay,
-                    period,
-                    completedDays: [...completedDays],
-                });
-            });
+            payload = await deps.api.fetchDay(
+                {...range, day},
+                {
+                    signal: deps.signal,
+                    onPeriod: (progressDay, period) => {
+                        deps.onProgress?.({
+                            day: progressDay,
+                            period,
+                            completedDays: [...completedDays],
+                        });
+                    },
+                },
+            );
         } catch (error) {
             if (error instanceof EmptyClassroomCacheCanceledError) {
                 canceled = true;
@@ -139,7 +132,7 @@ export async function runWeekCache(range: CacheRunnerRange, deps: CacheRunnerDep
         completedDays = [...completedDays, day].sort((left, right) => left - right);
         deps.onDaySaved?.(day, [...completedDays]);
 
-        if (deps.shouldCancel()) {
+        if (deps.signal?.aborted) {
             canceled = true;
             break;
         }

@@ -1,6 +1,5 @@
 import {Button, Switch} from "@rneui/themed";
 import Flex from "@/components/un-ui/Flex.tsx";
-import packageJson from "@/../package.json";
 import moment from "moment/moment";
 import {ColorPicker} from "@/components/un-ui/ColorPicker.tsx";
 import {launchImageLibrary} from "react-native-image-picker";
@@ -10,11 +9,19 @@ import {ToastAndroid} from "react-native";
 import {useUserConfig} from "@/hooks/useUserConfig.ts";
 import {useCourseData} from "@/hooks/useCourseData.ts";
 import {Color} from "@/shared/color.ts";
-import {getCurrentOTAVersionCode} from "@/core/ota.ts";
+import {getCurrentOTAVersionCode, getCurrentOTAVersionName} from "@/core/ota.ts";
+import {apkVersionName, runningOtaCode, runningOtaName} from "@/core/appInfo.ts";
 
 export function SettingIndex() {
     const {store: ucStore} = useUserConfig();
     const {store} = useCourseData();
+
+    const runningOtaLabel = runningOtaName ? `${runningOtaName} (${runningOtaCode})` : "内置";
+    const pendingOtaCode = getCurrentOTAVersionCode();
+    const pendingOtaLabel =
+        pendingOtaCode > 0 && pendingOtaCode !== runningOtaCode
+            ? `，已下载 ${getCurrentOTAVersionName() || pendingOtaCode}，重启生效`
+            : "";
 
     function selectBg() {
         launchImageLibrary({
@@ -152,15 +159,12 @@ export function SettingIndex() {
                     ),
                 },
                 {
-                    label: `软件版本 <${packageJson.version}>`,
+                    label: `软件版本 <${apkVersionName}>`,
                     type: "navigation",
                     value: "versionList",
                 },
                 {
-                    label: `代码版本 <${(() => {
-                        const code = getCurrentOTAVersionCode();
-                        return code > 0 ? String(code) : "无";
-                    })()}>`,
+                    label: `代码版本 <${runningOtaLabel}${pendingOtaLabel}>`,
                     type: "navigation",
                     value: "otaList",
                 },

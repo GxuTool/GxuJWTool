@@ -25,6 +25,59 @@ type QueryFilters = {
     endPeriod: number;
 };
 
+type FilterState = QueryFilters & {
+    sortMode: TimeQuerySortMode;
+    sortDirection: TimeQuerySortDirection;
+};
+
+type QueryState = {
+    snapshots: WeekSnapshot[];
+    completedDays: number[];
+    rawResults: RoomAvailabilityResult[];
+    totalCount: number;
+    hasMore: boolean;
+    catalogLoading: boolean;
+    daysLoading: boolean;
+    queryLoading: boolean;
+    loadingMore: boolean;
+    error: string | null;
+};
+
+function createInitialQueryFilters(): QueryFilters {
+    return {
+        week: null,
+        day: null,
+        buildings: [],
+        roomIds: [],
+        keyword: "",
+        startPeriod: 1,
+        endPeriod: PERIODS,
+    };
+}
+
+function createInitialFilters(): FilterState {
+    return {
+        ...createInitialQueryFilters(),
+        sortMode: "default",
+        sortDirection: "desc",
+    };
+}
+
+function createInitialQueryState(): QueryState {
+    return {
+        snapshots: [],
+        completedDays: [],
+        rawResults: [],
+        totalCount: 0,
+        hasMore: false,
+        catalogLoading: false,
+        daysLoading: false,
+        queryLoading: false,
+        loadingMore: false,
+        error: null,
+    };
+}
+
 export type UseTimeClassroomQueryParams = {
     year: number;
     term: LogicalTerm;
@@ -93,35 +146,10 @@ export function useTimeClassroomQuery(params: UseTimeClassroomQueryParams): Time
     const {year, term, preferredWeek, enabled = true} = params;
     const revision = useCacheRunnerStore(state => state.revision);
 
-    const [snapshots, setSnapshots] = useState<WeekSnapshot[]>([]);
-    const [selectedWeek, setSelectedWeek] = useState<number | null>(null);
-    const [selectedDay, setSelectedDay] = useState<number | null>(null);
-    const [completedDays, setCompletedDays] = useState<number[]>([]);
-    const [buildingFilters, setBuildingFiltersState] = useState<string[]>([]);
-    const [roomIds, setRoomIdsState] = useState<number[]>([]);
-    const [keyword, setKeyword] = useState("");
-    const [startPeriod, setStartPeriodState] = useState(1);
-    const [endPeriod, setEndPeriodState] = useState(PERIODS);
-    const [sortMode, setSortMode] = useState<TimeQuerySortMode>("default");
-    const [sortDirection, setSortDirection] = useState<TimeQuerySortDirection>("desc");
-    const [rawResults, setRawResults] = useState<RoomAvailabilityResult[]>([]);
-    const [catalogLoading, setCatalogLoading] = useState(false);
-    const [daysLoading, setDaysLoading] = useState(false);
-    const [queryLoading, setQueryLoading] = useState(false);
-    const [loadingMore, setLoadingMore] = useState(false);
-    const [totalCount, setTotalCount] = useState(0);
-    const [hasMore, setHasMore] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const [filters, setFilters] = useState<FilterState>(createInitialFilters);
+    const [debouncedFilters, setDebouncedFilters] = useState<QueryFilters>(createInitialQueryFilters);
+    const [queryState, setQueryState] = useState<QueryState>(createInitialQueryState);
     const [reloadToken, setReloadToken] = useState(0);
-    const [debouncedFilters, setDebouncedFilters] = useState<QueryFilters>({
-        week: null,
-        day: null,
-        buildings: [],
-        roomIds: [],
-        keyword: "",
-        startPeriod: 1,
-        endPeriod: PERIODS,
-    });
 
     const selectedWeekRef = useRef<number | null>(null);
     const selectedDayRef = useRef<number | null>(null);
@@ -134,13 +162,51 @@ export function useTimeClassroomQuery(params: UseTimeClassroomQueryParams): Time
 
     const updateWeek = useCallback((week: number | null) => {
         selectedWeekRef.current = week;
-        setSelectedWeek(week);
+        setFilters(current => (current.week === week ? current : {...current, week}));
     }, []);
 
     const updateDay = useCallback((day: number | null) => {
         selectedDayRef.current = day;
-        setSelectedDay(day);
+        setFilters(current => (current.day === day ? current : {...current, day}));
     }, []);
+
+    const clearWeekAndDay = useCallback(() => {
+        selectedWeekRef.current = null;
+        selectedDayRef.current = null;
+        setFilters(current =>
+            current.week === null && current.day === null ? current : {...current, week: null, day: null},
+        );
+    }, []);
+
+    const resetSelection = useCallback(() => {
+        selectedWeekRef.current = null;
+        selectedDayRef.current = null;
+        setFilters(current => ({...current, week: null, day: null, buildings: [], roomIds: []}));
+    }, []);
+
+    const {
+        snapshots,
+        completedDays,
+        rawResults,
+        totalCount,
+        hasMore,
+        catalogLoading,
+        daysLoading,
+        queryLoading,
+        loadingMore,
+        error,
+    } = queryState;
+    const {
+        week: selectedWeek,
+        day: selectedDay,
+        buildings: buildingFilters,
+        roomIds,
+        keyword,
+        startPeriod,
+        endPeriod,
+        sortMode,
+        sortDirection,
+    } = filters;
 
     const canLoad = enabled && Number.isInteger(year) && year > 0 && (term === 1 || term === 2);
 
@@ -150,43 +216,42 @@ export function useTimeClassroomQuery(params: UseTimeClassroomQueryParams): Time
             catalogRequestSeq.current += 1;
             daysRequestSeq.current += 1;
             queryRequestSeq.current += 1;
-            setSnapshots([]);
-            updateWeek(null);
-            updateDay(null);
-            setCompletedDays([]);
-            setBuildingFiltersState([]);
-            setRoomIdsState([]);
-            setRawResults([]);
-            setCatalogLoading(false);
-            setDaysLoading(false);
-            setQueryLoading(false);
-            setError(null);
+            resetSelection();
+            setQueryState(current => ({
+                ...current,
+                snapshots: [],
+                completedDays: [],
+                rawResults: [],
+                catalogLoading: false,
+                daysLoading: false,
+                queryLoading: false,
+                error: null,
+            }));
             return;
         }
 
         const scope = `${year}|${term}`;
         if (catalogScopeRef.current !== scope) {
             catalogScopeRef.current = scope;
-            setSnapshots([]);
-            updateWeek(null);
-            updateDay(null);
-            setCompletedDays([]);
-            setRawResults([]);
-            setBuildingFiltersState([]);
-            setRoomIdsState([]);
+            resetSelection();
+            setQueryState(current => ({
+                ...current,
+                snapshots: [],
+                completedDays: [],
+                rawResults: [],
+            }));
         }
 
         const seq = catalogRequestSeq.current + 1;
         catalogRequestSeq.current = seq;
         let active = true;
-        setCatalogLoading(true);
-        setError(null);
+        setQueryState(current => ({...current, catalogLoading: true, error: null}));
 
         emptyClassroomRepo
             .listWeeks(year, term)
             .then(rows => {
                 if (!active || catalogRequestSeq.current !== seq) return;
-                setSnapshots(rows);
+                setQueryState(current => ({...current, snapshots: rows}));
                 const currentWeek = selectedWeekRef.current;
                 const keepCurrent = currentWeek !== null && rows.some(snapshot => snapshot.week === currentWeek);
                 const nextWeek = keepCurrent ? currentWeek : closestCachedWeek(rows, preferredWeek);
@@ -195,42 +260,44 @@ export function useTimeClassroomQuery(params: UseTimeClassroomQueryParams): Time
             })
             .catch(cause => {
                 if (!active || catalogRequestSeq.current !== seq) return;
-                setSnapshots([]);
-                updateWeek(null);
-                updateDay(null);
-                setCompletedDays([]);
-                setRawResults([]);
-                setError(toMessage(cause));
+                clearWeekAndDay();
+                setQueryState(current => ({
+                    ...current,
+                    snapshots: [],
+                    completedDays: [],
+                    rawResults: [],
+                    error: toMessage(cause),
+                }));
             })
             .finally(() => {
-                if (active && catalogRequestSeq.current === seq) setCatalogLoading(false);
+                if (active && catalogRequestSeq.current === seq) {
+                    setQueryState(current => ({...current, catalogLoading: false}));
+                }
             });
 
         return () => {
             active = false;
         };
-    }, [canLoad, preferredWeek, reloadToken, revision, term, updateDay, updateWeek, year]);
+    }, [canLoad, clearWeekAndDay, preferredWeek, reloadToken, resetSelection, revision, term, updateDay, updateWeek, year]);
 
     useEffect(() => {
         if (!canLoad || selectedWeek === null) {
             daysRequestSeq.current += 1;
-            setCompletedDays([]);
+            setQueryState(current => ({...current, completedDays: [], daysLoading: false}));
             updateDay(null);
-            setDaysLoading(false);
             return;
         }
 
         const seq = daysRequestSeq.current + 1;
         daysRequestSeq.current = seq;
         let active = true;
-        setDaysLoading(true);
-        setError(null);
+        setQueryState(current => ({...current, daysLoading: true, error: null}));
 
         emptyClassroomRepo
             .getCompletedDays(year, term, selectedWeek)
             .then(days => {
                 if (!active || daysRequestSeq.current !== seq) return;
-                setCompletedDays(days);
+                setQueryState(current => ({...current, completedDays: days}));
 
                 const currentDay = selectedDayRef.current;
                 const keepCurrent = currentDay !== null && days.includes(currentDay);
@@ -244,13 +311,18 @@ export function useTimeClassroomQuery(params: UseTimeClassroomQueryParams): Time
             })
             .catch(cause => {
                 if (!active || daysRequestSeq.current !== seq) return;
-                setCompletedDays([]);
                 updateDay(null);
-                setRawResults([]);
-                setError(toMessage(cause));
+                setQueryState(current => ({
+                    ...current,
+                    completedDays: [],
+                    rawResults: [],
+                    error: toMessage(cause),
+                }));
             })
             .finally(() => {
-                if (active && daysRequestSeq.current === seq) setDaysLoading(false);
+                if (active && daysRequestSeq.current === seq) {
+                    setQueryState(current => ({...current, daysLoading: false}));
+                }
             });
 
         return () => {
@@ -282,26 +354,28 @@ export function useTimeClassroomQuery(params: UseTimeClassroomQueryParams): Time
         queryRequestSeq.current += 1;
         pageRef.current = 1;
         loadingMoreRef.current = false;
-        setRawResults([]);
-        setQueryLoading(false);
-        setLoadingMore(false);
-        setTotalCount(0);
-        setHasMore(false);
-        setError(null);
-    }, [currentFilterKey, revision, sortDirection, sortMode]);
+        setQueryState(current => ({
+            ...current,
+            rawResults: [],
+            queryLoading: false,
+            loadingMore: false,
+            totalCount: 0,
+            hasMore: false,
+            error: null,
+        }));
+    }, [currentFilterKey, filters.sortDirection, filters.sortMode, revision]);
 
     useEffect(() => {
-        const filters = debouncedFilters;
+        const queryFilters = debouncedFilters;
         if (
             !canLoad ||
-            filters.week === null ||
-            filters.day === null ||
+            queryFilters.week === null ||
+            queryFilters.day === null ||
             completedDays.length === 0 ||
-            !completedDays.includes(filters.day)
+            !completedDays.includes(queryFilters.day)
         ) {
             queryRequestSeq.current += 1;
-            setRawResults([]);
-            setQueryLoading(false);
+            setQueryState(current => ({...current, rawResults: [], queryLoading: false}));
             return;
         }
 
@@ -310,24 +384,27 @@ export function useTimeClassroomQuery(params: UseTimeClassroomQueryParams): Time
         pageRef.current = 1;
         loadingMoreRef.current = false;
         let active = true;
-        setRawResults([]);
-        setLoadingMore(false);
-        setTotalCount(0);
-        setHasMore(false);
-        setQueryLoading(true);
-        setError(null);
+        setQueryState(current => ({
+            ...current,
+            rawResults: [],
+            loadingMore: false,
+            totalCount: 0,
+            hasMore: false,
+            queryLoading: true,
+            error: null,
+        }));
 
         emptyClassroomRepo
             .listAvailableRooms({
                 year,
                 term,
-                week: filters.week,
-                day: filters.day,
-                startPeriod: filters.startPeriod,
-                endPeriod: filters.endPeriod,
-                buildings: filters.buildings,
-                roomIds: filters.roomIds,
-                keyword: filters.keyword,
+                week: queryFilters.week,
+                day: queryFilters.day,
+                startPeriod: queryFilters.startPeriod,
+                endPeriod: queryFilters.endPeriod,
+                buildings: queryFilters.buildings,
+                roomIds: queryFilters.roomIds,
+                keyword: queryFilters.keyword,
                 page: 1,
                 pageSize: AVAILABLE_ROOM_PAGE_SIZE,
                 sortMode,
@@ -335,25 +412,31 @@ export function useTimeClassroomQuery(params: UseTimeClassroomQueryParams): Time
             })
             .then(result => {
                 if (!active || queryRequestSeq.current !== seq) return;
-                setRawResults(
-                    sortRoomAvailabilityResults(
+                setQueryState(current => ({
+                    ...current,
+                    rawResults: sortRoomAvailabilityResults(
                         buildRoomAvailabilityResults(result.rows),
                         sortMode,
                         sortDirection,
                     ),
-                );
-                setTotalCount(result.totalCount);
-                setHasMore(result.hasMore);
+                    totalCount: result.totalCount,
+                    hasMore: result.hasMore,
+                }));
             })
             .catch(cause => {
                 if (!active || queryRequestSeq.current !== seq) return;
-                setRawResults([]);
-                setTotalCount(0);
-                setHasMore(false);
-                setError(toMessage(cause));
+                setQueryState(current => ({
+                    ...current,
+                    rawResults: [],
+                    totalCount: 0,
+                    hasMore: false,
+                    error: toMessage(cause),
+                }));
             })
             .finally(() => {
-                if (active && queryRequestSeq.current === seq) setQueryLoading(false);
+                if (active && queryRequestSeq.current === seq) {
+                    setQueryState(current => ({...current, queryLoading: false}));
+                }
             });
 
         return () => {
@@ -380,23 +463,41 @@ export function useTimeClassroomQuery(params: UseTimeClassroomQueryParams): Time
     );
 
     const setBuildings = useCallback((nextBuildings: string[]) => {
-        setBuildingFiltersState([...new Set(nextBuildings)]);
-        setRoomIdsState([]);
+        setFilters(current => ({...current, buildings: [...new Set(nextBuildings)], roomIds: []}));
     }, []);
 
     const setRoomIds = useCallback((nextRoomIds: number[]) => {
-        setRoomIdsState([...new Set(nextRoomIds.filter(roomId => Number.isInteger(roomId) && roomId > 0))]);
+        setFilters(current => ({
+            ...current,
+            roomIds: [...new Set(nextRoomIds.filter(roomId => Number.isInteger(roomId) && roomId > 0))],
+        }));
+    }, []);
+
+    const setKeyword = useCallback((nextKeyword: string) => {
+        setFilters(current => (current.keyword === nextKeyword ? current : {...current, keyword: nextKeyword}));
     }, []);
 
     const setPeriodRange = useCallback((nextStartPeriod: number, nextEndPeriod: number) => {
         const left = clampPeriod(nextStartPeriod);
         const right = clampPeriod(nextEndPeriod);
-        setStartPeriodState(Math.min(left, right));
-        setEndPeriodState(Math.max(left, right));
+        setFilters(current => ({
+            ...current,
+            startPeriod: Math.min(left, right),
+            endPeriod: Math.max(left, right),
+        }));
+    }, []);
+
+    const setSortMode = useCallback((nextSortMode: TimeQuerySortMode) => {
+        setFilters(current =>
+            current.sortMode === nextSortMode ? current : {...current, sortMode: nextSortMode},
+        );
     }, []);
 
     const toggleSortDirection = useCallback(() => {
-        setSortDirection(current => (current === "asc" ? "desc" : "asc"));
+        setFilters(current => ({
+            ...current,
+            sortDirection: current.sortDirection === "asc" ? "desc" : "asc",
+        }));
     }, []);
 
     const reload = useCallback(() => setReloadToken(value => value + 1), []);
@@ -406,12 +507,12 @@ export function useTimeClassroomQuery(params: UseTimeClassroomQueryParams): Time
         [rawResults, sortDirection, sortMode],
     );
     const loadMore = useCallback(() => {
-        const filters = debouncedFilters;
+        const queryFilters = debouncedFilters;
         if (
             !canLoad ||
-            filters.week === null ||
-            filters.day === null ||
-            !completedDays.includes(filters.day) ||
+            queryFilters.week === null ||
+            queryFilters.day === null ||
+            !completedDays.includes(queryFilters.day) ||
             !hasMore ||
             queryLoading ||
             loadingMoreRef.current
@@ -422,20 +523,19 @@ export function useTimeClassroomQuery(params: UseTimeClassroomQueryParams): Time
         const seq = queryRequestSeq.current;
         const nextPage = pageRef.current + 1;
         loadingMoreRef.current = true;
-        setLoadingMore(true);
-        setError(null);
+        setQueryState(current => ({...current, loadingMore: true, error: null}));
 
         emptyClassroomRepo
             .listAvailableRooms({
                 year,
                 term,
-                week: filters.week,
-                day: filters.day,
-                startPeriod: filters.startPeriod,
-                endPeriod: filters.endPeriod,
-                buildings: filters.buildings,
-                roomIds: filters.roomIds,
-                keyword: filters.keyword,
+                week: queryFilters.week,
+                day: queryFilters.day,
+                startPeriod: queryFilters.startPeriod,
+                endPeriod: queryFilters.endPeriod,
+                buildings: queryFilters.buildings,
+                roomIds: queryFilters.roomIds,
+                keyword: queryFilters.keyword,
                 page: nextPage,
                 pageSize: AVAILABLE_ROOM_PAGE_SIZE,
                 sortMode,
@@ -445,20 +545,25 @@ export function useTimeClassroomQuery(params: UseTimeClassroomQueryParams): Time
             .then(result => {
                 if (queryRequestSeq.current !== seq) return;
                 const pageResults = buildRoomAvailabilityResults(result.rows);
-                setRawResults(current =>
-                    sortRoomAvailabilityResults([...current, ...pageResults], sortMode, sortDirection),
-                );
-                setHasMore(result.hasMore);
+                setQueryState(current => ({
+                    ...current,
+                    rawResults: sortRoomAvailabilityResults(
+                        [...current.rawResults, ...pageResults],
+                        sortMode,
+                        sortDirection,
+                    ),
+                    hasMore: result.hasMore,
+                }));
                 pageRef.current = nextPage;
             })
             .catch(cause => {
                 if (queryRequestSeq.current !== seq) return;
-                setError(toMessage(cause));
+                setQueryState(current => ({...current, error: toMessage(cause)}));
             })
             .finally(() => {
                 if (queryRequestSeq.current !== seq) return;
                 loadingMoreRef.current = false;
-                setLoadingMore(false);
+                setQueryState(current => ({...current, loadingMore: false}));
             });
     }, [
         canLoad,

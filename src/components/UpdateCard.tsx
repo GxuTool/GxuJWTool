@@ -5,6 +5,7 @@ import {StyleSheet} from "react-native";
 import Flex from "./un-ui/Flex";
 import {Color} from "@/shared/color.ts";
 import PackageJSON from "@/../package.json";
+import {apkVersionCode} from "@/core/appInfo";
 import {otaChannel} from "@/core/otaChannel";
 import {useUserConfig} from "@/hooks/useUserConfig.ts";
 import {useDownloadApk} from "@/hooks/useDownloadApk.ts";
@@ -62,7 +63,7 @@ export function UpdateCard() {
 
     async function init() {
         const {data} = await axios.get<VersionRes>(`${PackageJSON.versionJsonUrl}?_=${Date.now()}`);
-        const newVersion = data[channel].find(version => version.versionCode > PackageJSON.versionCode);
+        const newVersion = data[channel].find(version => version.versionCode > apkVersionCode);
         if (newVersion) {
             setVisible(true);
             setVersion(newVersion);

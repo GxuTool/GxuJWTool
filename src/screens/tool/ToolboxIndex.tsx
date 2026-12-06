@@ -166,6 +166,12 @@ export function ToolboxIndex() {
             title: "其他",
             data: [
                 {
+                    label: "待办事项",
+                    icon: <Icon name="checkbox-marked-circle-outline" size={iconSize} />,
+                    type: "navigation",
+                    navigation: "TodoHome",
+                },
+                {
                     label: "地图导航",
                     icon: <Icon name="map" size={iconSize} />,
                     type: "navigation",

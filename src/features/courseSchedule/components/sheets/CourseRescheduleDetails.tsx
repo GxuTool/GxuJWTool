@@ -7,7 +7,6 @@ import {useTheme} from "@rneui/themed";
 /** 展示一个教学班的调课原因、说明和调整前后的时间。 */
 export function CourseRescheduleDetails({classId}: {classId: string}) {
     const records = useReschedules(classId);
-    const loaded = records !== null && records !== "error";
     const [currentRecord, setCurrentRecord] = useState<number>(0);
 
     return (
@@ -31,7 +30,7 @@ export function CourseRescheduleDetails({classId}: {classId: string}) {
                     </UnText>
                 </Flex>
 
-                {records && records.length > 1 && (
+                {records.length > 1 && (
                     <Flex inline direction="row" gap={4} align="center">
                         <Icon
                             size={24}
@@ -52,10 +51,8 @@ export function CourseRescheduleDetails({classId}: {classId: string}) {
                 )}
             </Flex>
 
-            {records === null && <UnText>正在加载调课记录…</UnText>}
-            {records === "error" && <UnText>调课记录加载失败</UnText>}
-            {loaded && records.length === 0 && <UnText>暂无调课记录</UnText>}
-            {loaded && records[currentRecord] && <RescheduleCard record={records[currentRecord]} />}
+            {records.length === 0 && <UnText>暂无调课记录</UnText>}
+            {records[currentRecord] && <RescheduleCard record={records[currentRecord]} />}
         </Flex>
     );
 }

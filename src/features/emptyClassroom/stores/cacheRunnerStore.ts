@@ -1,7 +1,7 @@
 import {create} from "zustand/react";
 import {ensureJwAuthenticated} from "@/core/auth/Jw/JwMachine";
 import {mmkv} from "@/store/mmkv";
-import {EmptyClassroomAuthError, fetchDay, type EmptyClassroomFetchSession} from "../api";
+import {EmptyClassroomAuthError, fetchDay} from "../api";
 import {emptyClassroomRepo} from "../repo/EmptyClassroomRepo";
 import {runWeekCache} from "../services/cacheRunner";
 import type {LogicalTerm} from "../type";
@@ -51,8 +51,8 @@ export type CacheRunnerState = {
     invalidate: () => void;
 };
 
-/** 取消标记；只对当前任务有效。 */
-let cancelFlag = false;
+/** 当前任务的取消控制器；只对当前任务有效。 */
+let activeController: AbortController | null = null;
 
 /**
  * 同步启动锁。必须在任何 await 之前置位：
@@ -88,12 +88,12 @@ export const useCacheRunnerStore = create<CacheRunnerState>((set, get) => ({
     revision: 0,
 
     start: async (year, term, week) => {
+        let controller: AbortController | null = null;
         // 同步 busy 检查 + 同步锁，必须在第一次 await 之前完成。
         if (starting || get().task !== null) {
             return {ok: false, reason: "busy"};
         }
         starting = true;
-        cancelFlag = false;
         set({error: null});
 
         try {
@@ -111,6 +111,9 @@ export const useCacheRunnerStore = create<CacheRunnerState>((set, get) => ({
                 return {ok: false, reason: "cooldown", remainingMs};
             }
 
+            controller = new AbortController();
+            activeController = controller;
+
             // 先同步置 auth phase，双击不会在 await runWeekCache 前留下空窗。
             set({
                 error: null,
@@ -125,12 +128,6 @@ export const useCacheRunnerStore = create<CacheRunnerState>((set, get) => ({
                 },
             });
 
-            const session: EmptyClassroomFetchSession = {
-                authRetried: false,
-                ensureAuth: ensureJwAuthenticated,
-                shouldCancel: () => cancelFlag,
-            };
-
             try {
                 await runWeekCache(
                     {year, term, week},
@@ -141,8 +138,8 @@ export const useCacheRunnerStore = create<CacheRunnerState>((set, get) => ({
                             completeWeek: emptyClassroomRepo.completeWeek,
                         },
                         api: {fetchDay},
-                        ensureAuth: session.ensureAuth,
-                        session,
+                        ensureAuth: ensureJwAuthenticated,
+                        signal: controller.signal,
                         beforeFirstRequest: () => {
                             const startedAt = Date.now();
                             mmkv.set(MMKV_LAST_CACHE_STARTED_AT_KEY, startedAt);
@@ -169,7 +166,6 @@ export const useCacheRunnerStore = create<CacheRunnerState>((set, get) => ({
                                 revision: state.revision + 1,
                             }));
                         },
-                        shouldCancel: () => cancelFlag,
                     },
                 );
 
@@ -183,6 +179,7 @@ export const useCacheRunnerStore = create<CacheRunnerState>((set, get) => ({
                 set({error: {year, term, week, message}});
                 return {ok: false, reason: "error", message};
             } finally {
+                if (activeController === controller) activeController = null;
                 set(state => ({task: null, revision: state.revision + 1}));
             }
         } catch (error) {
@@ -195,12 +192,13 @@ export const useCacheRunnerStore = create<CacheRunnerState>((set, get) => ({
             }));
             return {ok: false, reason: "error", message};
         } finally {
+            if (controller && activeController === controller) activeController = null;
             starting = false;
         }
     },
 
     cancel: () => {
-        cancelFlag = true;
+        activeController?.abort();
         set(state => (state.task ? {task: {...state.task, phase: "canceling"}} : {}));
     },
 

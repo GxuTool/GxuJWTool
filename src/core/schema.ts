@@ -1,4 +1,4 @@
-import {integer, primaryKey, real, sqliteTable, text, uniqueIndex} from "drizzle-orm/sqlite-core";
+import {index, integer, primaryKey, real, sqliteTable, text, uniqueIndex} from "drizzle-orm/sqlite-core";
 
 /** 按账号保存实验课，时间由学期、教学周、星期和节次确定。 */
 export const customEvents = sqliteTable("customEvents", {
@@ -182,4 +182,34 @@ export const emptyClassroomSnapshots = sqliteTable(
     table => ({
         pk: primaryKey({columns: [table.year, table.term, table.week]}),
     }),
+);
+
+/** 设备本地的自定义清单，包含首次预置的普通列表。 */
+export const todoLists = sqliteTable("todoLists", {
+    id: integer("id").primaryKey({autoIncrement: true}),
+    name: text("name").notNull(),
+    icon: text("icon").notNull().default("format-list-bulleted"),
+    color: text("color"),
+    sortOrder: integer("sortOrder").notNull().default(0),
+    createdAt: integer("createdAt", {mode: "timestamp_ms"}).notNull(),
+    updatedAt: integer("updatedAt", {mode: "timestamp_ms"}).notNull(),
+});
+
+/** 一次性待办。listId 为空时归入默认收件箱，myDayDate 表示设备本地自然日。 */
+export const todoItems = sqliteTable(
+    "todoItems",
+    {
+        id: integer("id").primaryKey({autoIncrement: true}),
+        listId: integer("listId"),
+        title: text("title").notNull(),
+        note: text("note").notNull().default(""),
+        isCompleted: integer("isCompleted", {mode: "boolean"}).notNull().default(false),
+        isImportant: integer("isImportant", {mode: "boolean"}).notNull().default(false),
+        myDayDate: text("myDayDate"),
+        dueAt: integer("dueAt", {mode: "timestamp_ms"}),
+        completedAt: integer("completedAt", {mode: "timestamp_ms"}),
+        createdAt: integer("createdAt", {mode: "timestamp_ms"}).notNull(),
+        updatedAt: integer("updatedAt", {mode: "timestamp_ms"}).notNull(),
+    },
+    table => [index("todoItems_listId_isCompleted_idx").on(table.listId, table.isCompleted)],
 );

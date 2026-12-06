@@ -104,9 +104,7 @@ export const NewCourseItem = memo(({item, onPress, conflictCount, isRescheduled}
                             state={item.status ?? AST.AttendanceState.NotStarted}
                         />
                     )}
-                    {(item.isShift || isRescheduled) && (
-                        <Text style={styles.text}>{isRescheduled ? "（调）" : "(调) "}</Text>
-                    )}
+                    {(item.isShift || isRescheduled) && <Text style={styles.text}>（调）</Text>}
                     {item.title}
                 </Text>
                 {item.subtitle && <Text style={styles.text}>{item.subtitle}</Text>}

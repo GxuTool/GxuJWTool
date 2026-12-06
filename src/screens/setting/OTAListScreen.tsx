@@ -8,7 +8,7 @@ import {Color} from "@/shared/color.ts";
 import {useUserConfig} from "@/hooks/useUserConfig.ts";
 import PackageJSON from "@/../package.json";
 import {ChannelList, OtaItem, Version, VersionRes} from "@/components/UpdateCard";
-import {getCurrentOTAVersionCode} from "@/core/ota";
+import {runningOtaCode} from "@/core/appInfo";
 import {otaChannel} from "@/core/otaChannel";
 
 const CHANNEL_LABELS: Record<ChannelList, string> = {
@@ -94,7 +94,7 @@ export function OTAListScreen() {
         [ChannelList.beta]: [],
         [ChannelList.release]: [],
     });
-    const [currentVersionCode] = useState(() => getCurrentOTAVersionCode());
+    const currentVersionCode = runningOtaCode;
 
     const isBeta = otaChannel === "beta";
     const [tab, setTab] = useState<ChannelList>(isBeta ? ChannelList.beta : ChannelList.release);

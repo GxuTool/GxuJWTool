@@ -44,8 +44,8 @@ export const useScheduleCardData = (year: number, term: number) => {
     const courseItem = useMemo(() => {
         if (!scheduleQuery.schedule) return [];
         const rawCourses = normalizeCourse(scheduleQuery.schedule);
-        return buildCourseItems(rawCourses, physicalData ?? [], attendanceItems, startDay);
-    }, [scheduleQuery.schedule, startDay, attendanceItems, physicalData]);
+        return buildCourseItems(rawCourses, physicalData ?? [], attendanceItems, startDay, scheduleQuery.reschedules);
+    }, [scheduleQuery.schedule, scheduleQuery.reschedules, startDay, attendanceItems, physicalData]);
 
     const refresh = useCallback(async () => {
         if (!scope) return;

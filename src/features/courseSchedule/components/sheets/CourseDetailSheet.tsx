@@ -13,6 +13,7 @@ import {useMapNavigation} from "@/features/map/hooks/useMapNavigation.ts";
 import {DetailActionButton, DetailRow} from "@/features/courseSchedule/components/sheets/DetailRow.tsx";
 import {CourseExamCard} from "@/features/courseSchedule/components/sheets/CourseExamCard.tsx";
 import {CourseRescheduleDetails} from "./CourseRescheduleDetails";
+import {ScoreAccountSheet} from "@/features/courseSchedule/components/sheets/ScoreAccountSheet.tsx";
 
 interface Props extends ViewProps {
     course: CourseClass | AdapterTheoryItem;
@@ -174,6 +175,7 @@ export function CourseDetailSheet({rescheduleClassId, ...props}: Props) {
                             label="选课情况"
                             value={`${enrollmentCount} 人 / ${seatCount} 座位 · 理论满座率 ${occupancyLabel}`}
                         />
+                        <ScoreAccountSheet courseKey={course.classId || course.courseName} />
                     </Flex>
                 </Flex>
                 <TeacherSheet
@@ -186,34 +188,3 @@ export function CourseDetailSheet({rescheduleClassId, ...props}: Props) {
         </View>
     );
 }
-
-// function CourseDebugCard() {
-//     const course = useContext(CourseContext);
-//     const {theme} = useTheme();
-//     const [modalOpen, setModalOpen] = useState(false);
-//
-//     return (
-//         <Flex>
-//             <UnPressable
-//                 onPress={function () {
-//                     return setModalOpen(true);
-//                 }}>
-//                 <Flex
-//                     justify="flex-start"
-//                     gap={4}
-//                     style={{
-//                         padding: 6,
-//                         borderRadius: 4,
-//                         backgroundColor: Color(theme.colors.error).setAlpha(theme.mode === "light" ? 0.12 : 0.22)
-//                             .rgbaString,
-//                     }}>
-//                     <Icon name="console" size={16} />
-//                     <UnText weight="bold" size={16}>
-//                         查看课程数据
-//                     </UnText>
-//                 </Flex>
-//             </UnPressable>
-//             <UnJsonEditor.Modal readOnly visible={modalOpen} onClose={() => setModalOpen(false)} value={course} />
-//         </Flex>
-//     );
-// }

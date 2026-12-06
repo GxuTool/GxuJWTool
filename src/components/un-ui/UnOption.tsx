@@ -5,6 +5,8 @@ import {StyleSheet, TouchableOpacity, View, ViewProps} from "react-native";
 interface Props {
     options: Option[];
     label: string;
+    /** 传入时由调用方控制选中项；-1 表示无选中项。 */
+    selectedIndex?: number;
     onSelect?: (index: number) => void;
 }
 
@@ -15,6 +17,7 @@ interface Option {
 }
 
 export function UnOption(props: Props & ViewProps) {
+    const {options, label, onSelect, selectedIndex, ...viewProps} = props;
     const {theme} = useTheme();
     const [selectIdx, setSelectIdx] = useState<number>(-1);
 
@@ -55,13 +58,16 @@ export function UnOption(props: Props & ViewProps) {
         },
     });
 
-    const isActive = (opt: Option, optIdx: number) => (opt.checked && selectIdx === -1) || selectIdx === optIdx;
+    const isActive = (opt: Option, optIdx: number) =>
+        selectedIndex !== undefined
+            ? selectedIndex === optIdx
+            : (opt.checked && selectIdx === -1) || selectIdx === optIdx;
 
     return (
-        <View style={styles.item} {...props}>
-            <Text style={styles.itemTitle}>{props.label}</Text>
+        <View style={styles.item} {...viewProps}>
+            <Text style={styles.itemTitle}>{label}</Text>
             <View style={styles.radioRow}>
-                {props.options.map((opt, optIdx) => {
+                {options.map((opt, optIdx) => {
                     const active = isActive(opt, optIdx);
                     return (
                         <TouchableOpacity
@@ -75,8 +81,8 @@ export function UnOption(props: Props & ViewProps) {
                                 },
                             ]}
                             onPress={() => {
-                                props.onSelect?.(optIdx);
-                                setSelectIdx(optIdx);
+                                onSelect?.(optIdx);
+                                if (selectedIndex === undefined) setSelectIdx(optIdx);
                             }}>
                             <View style={[styles.radioDot, active && {backgroundColor: theme.colors.primary}]} />
                             <Text
