@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {execFileSync} from "node:child_process";
-import {getObjectJson, putObject} from "./cos.mjs";
+import {putObject} from "./cos.mjs";
 import {gitLabRequest, hasGitLabApi} from "./gitlab.mjs";
 import {createOrUpdateOtaRelease} from "./gitlab-release.mjs";
 import {git, ROOT, verifyOta} from "./ota-preflight.mjs";
@@ -89,7 +89,7 @@ async function main() {
         throw new Error("缺少 GitLab API 配置，无法创建 Release");
     }
     const {manifest, entry, appVersionCode, apkCommit, base, addedDependencies} = await verifyOta(pkg, channel, () =>
-        phase === "publish" ? getObjectJson(MANIFEST_KEY) : fetchJson(pkg.versionJsonUrl),
+        fetchJson(pkg.versionJsonUrl),
     );
     const checkScope = apkCommit ? "底包累计检查" : "旧底包本次变更检查";
     console.log(`[OTA] ${channel}/${appVersionCode} 预检通过，${checkScope}，比较基线 ${base}`);
@@ -134,7 +134,7 @@ async function main() {
 
     let item = duplicate;
     if (!item) {
-        const plan = buildNewPlan(pkg, channel, appVersionCode, otaList);
+        const plan = buildNewPlan(pkg, channel, appVersionCode, otaList, latestOtaVersionCode(manifest));
         const description = sanitizeDescription(
             args.desc ??
                 process.env.CI_MERGE_REQUEST_DESCRIPTION ??
@@ -280,7 +280,22 @@ function buildBundle(pkg, channel, commit) {
     );
 }
 
-function buildNewPlan(pkg, channel, appVersionCode, otaList) {
+/**
+ * 读取所有通道已发布的最大 OTA 编号，保证新补丁 id 全局顺延。
+ * @param manifest 线上 version.json
+ * @returns 当前最大 OTA versionCode；没有记录时返回 0
+ */
+function latestOtaVersionCode(manifest) {
+    return Object.values(manifest).reduce((max, versions) => {
+        if (!Array.isArray(versions)) return max;
+        return versions.reduce((channelMax, version) => {
+            const items = Array.isArray(version?.ota) ? version.ota : [];
+            return items.reduce((otaMax, item) => Math.max(otaMax, item.versionCode ?? 0), channelMax);
+        }, max);
+    }, 0);
+}
+
+function buildNewPlan(pkg, channel, appVersionCode, otaList, latestVersionCode) {
     const dateSeq = todaySeq();
     const usedSequences = otaList
         .map(item => {
@@ -289,21 +304,21 @@ function buildNewPlan(pkg, channel, appVersionCode, otaList) {
         })
         .filter(value => value !== null);
     const sequence = String((usedSequences.length ? Math.max(...usedSequences) : 0) + 1).padStart(2, "0");
-    const versionName = `${pkg.version}${channel === "beta" ? "-beta" : ""}-${dateSeq}${sequence}`;
-    const maxVersionCode = otaList.reduce((max, item) => Math.max(max, item.versionCode ?? 0), 0);
-    const versionCode = Math.max(maxVersionCode + 1, Number(`${appVersionCode}${dateSeq}${sequence}`));
+    const dateVersionCode = Number(`${appVersionCode}${dateSeq}${sequence}`);
+    const versionCode = Math.max(latestVersionCode + 1, dateVersionCode);
     if (!Number.isSafeInteger(versionCode)) {
         throw new Error(`生成的 OTA versionCode 超出安全整数范围: ${versionCode}`);
     }
+    const patchSuffix = String(versionCode).slice(String(appVersionCode).length);
     return {
-        versionName,
+        versionName: `${pkg.version}${channel === "beta" ? "-beta" : ""}-${patchSuffix}`,
         versionCode,
-        bundleUrl: new URL(`/${bundleKey(channel, appVersionCode, versionCode)}`, pkg.versionJsonUrl).toString(),
+        bundleUrl: new URL(`/${bundleKey(appVersionCode, versionCode)}`, pkg.versionJsonUrl).toString(),
     };
 }
 
-function bundleKey(channel, appVersionCode, versionCode) {
-    return `GxuToolApp/ota/${channel}/${appVersionCode}/${versionCode}.index.android.bundle`;
+function bundleKey(appVersionCode, versionCode) {
+    return `GxuToolApp/ota/${appVersionCode}/${versionCode}.index.android.bundle`;
 }
 
 function todaySeq() {
