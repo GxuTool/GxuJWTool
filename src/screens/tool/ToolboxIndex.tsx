@@ -98,6 +98,12 @@ export function ToolboxIndex() {
                     type: "navigation",
                     navigation: "emptyClassroom",
                 },
+                {
+                    label: "图书馆",
+                    icon: <Icon name="library" size={iconSize} />,
+                    type: "navigation",
+                    navigation: "LibraryHome",
+                },
                 // {
                 //     label: "自主选课",
                 //     icon: <Icon name="barschart" size={iconSize} />,
