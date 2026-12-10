@@ -63,3 +63,54 @@ export interface SeatAreasResponse {
     rooms: SeatAreaRoom[];
     checkedAt: string;
 }
+
+export interface SeatChallenge {
+    challenge: string;
+    image: string;
+}
+
+export type SeatView = "self" | "map" | "favorites" | "reservations" | "violations";
+export type SeatBookView = "self" | "map" | "favorites";
+
+export interface SeatChoice {
+    value: string;
+    label: string;
+}
+
+export interface SeatItem {
+    id: string;
+    label: string;
+    room: string;
+    status: string;
+    state: "free" | "disabled" | "other";
+    disabled: boolean;
+}
+
+export interface SeatViewData {
+    filters?: Record<string, SeatChoice[]>;
+    seats?: SeatItem[];
+    records?: string[][];
+    notice?: string;
+    next?: string | null;
+}
+
+export interface SeatSearchResult {
+    seats: SeatItem[];
+    next: string | null;
+}
+
+export interface SeatRecordsResult {
+    records: string[][];
+    next: string | null;
+}
+
+export interface SeatTimesResult {
+    options: SeatChoice[];
+    room?: string;
+    building?: string;
+}
+
+export interface SeatReserveResult {
+    confirmed: boolean;
+    message: string;
+}

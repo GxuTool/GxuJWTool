@@ -1,12 +1,5 @@
 import React, {useCallback, useEffect, useState} from "react";
-import {
-    ActivityIndicator,
-    RefreshControl,
-    ScrollView,
-    StyleSheet,
-    TextInput,
-    View,
-} from "react-native";
+import {ActivityIndicator, RefreshControl, ScrollView, StyleSheet, TextInput, View,} from "react-native";
 import {Button, LinearProgress, Text, useTheme} from "@rneui/themed";
 import {useNavigation} from "@react-navigation/native";
 import axios from "axios";
@@ -132,7 +125,7 @@ export function LibraryHomeScreen() {
                         </View>
                         <View style={styles.linkRow}>
                             <Text style={{color: theme.colors.primary, fontSize: 13, fontWeight: "500"}}>
-                                按楼层查看
+                                分区与预约
                             </Text>
                             <Icon name="chevron-right" size={16} color={theme.colors.primary} />
                         </View>

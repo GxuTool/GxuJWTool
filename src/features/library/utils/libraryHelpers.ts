@@ -12,6 +12,21 @@ export interface HoldingStatusMeta {
     tone: "available" | "busy" | "info";
 }
 
+export type RecordStatusTone = "active" | "success" | "warn" | "error" | "muted";
+
+export interface ClassifiedSeatRecord {
+    title: string;
+    status: string;
+    tone: RecordStatusTone;
+    meta: string[];
+}
+
+export interface SeatCountSummary {
+    total: number;
+    selectable: number;
+    free: number;
+}
+
 export function seatOccupancySummary(
     available: number | null,
     inUse: number | null,
@@ -44,4 +59,70 @@ export function holdingStatusMeta(rawStatus: string): HoldingStatusMeta {
         return {label, tone: "available"};
     }
     return {label, tone: "info"};
+}
+
+const RECORD_STATUS_RULES: {pattern: RegExp; tone: RecordStatusTone}[] = [
+    {pattern: /违约|逾期|超时|未签到|黑名单/, tone: "error"},
+    {pattern: /已取消|取消预约|无效|已关闭/, tone: "muted"},
+    {pattern: /生效中|使用中|已签到|监督中|暂离/, tone: "active"},
+    {pattern: /已预约|预约成功|待签到/, tone: "success"},
+    {pattern: /已结束|已离开|已完成|签退/, tone: "warn"},
+];
+
+export function classifySeatRecord(row: readonly string[]): ClassifiedSeatRecord {
+    const clean = row.map(cell => cell.trim()).filter(Boolean);
+    if (!clean.length) {
+        return {title: "未知记录", status: "", tone: "muted", meta: []};
+    }
+    let statusIndex = -1;
+    let tone: RecordStatusTone = "muted";
+    for (let i = clean.length - 1; i >= 0; i -= 1) {
+        const matched = RECORD_STATUS_RULES.find(rule => rule.pattern.test(clean[i]));
+        if (matched && clean[i].length <= 24) {
+            statusIndex = i;
+            tone = matched.tone;
+            break;
+        }
+    }
+    if (clean.length === 1) {
+        return {
+            title: clean[0],
+            status: statusIndex === 0 ? clean[0] : "",
+            tone,
+            meta: [],
+        };
+    }
+    const titleIndex = statusIndex === 0 ? 1 : 0;
+    return {
+        title: clean[titleIndex],
+        status: statusIndex >= 0 ? clean[statusIndex] : "",
+        tone,
+        meta: clean.filter((_, index) => index !== statusIndex && index !== titleIndex),
+    };
+}
+
+export function countSeatsSummary<T extends {state: string; disabled: boolean}>(
+    list: readonly T[],
+): SeatCountSummary {
+    let total = 0;
+    let selectable = 0;
+    let free = 0;
+    for (const seat of list) {
+        total += 1;
+        if (!seat.disabled) selectable += 1;
+        if (!seat.disabled && seat.state === "free") free += 1;
+    }
+    return {total, selectable, free};
+}
+
+export function countLayoutSummary<T extends {state: string; disabled: boolean}>(
+    board: readonly (readonly (T | null)[])[],
+): SeatCountSummary {
+    const flat: T[] = [];
+    for (const row of board) {
+        for (const seat of row) {
+            if (seat) flat.push(seat);
+        }
+    }
+    return countSeatsSummary(flat);
 }

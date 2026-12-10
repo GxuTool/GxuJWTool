@@ -8,21 +8,27 @@ interface ApiEnvelope<T> {
 }
 
 export class LibraryApiError extends Error {
+    public readonly isSessionExpired: boolean;
+
     constructor(
         message: string,
         public readonly status?: number,
     ) {
         super(message);
         this.name = "LibraryApiError";
+        this.isSessionExpired = status === 401;
     }
 }
 
-export async function libraryGet<T>(
+export async function libraryRequest<T>(
+    method: "GET" | "POST",
     path: string,
     config?: AxiosRequestConfig,
 ): Promise<T> {
     try {
-        const res = await backendHttp.get<ApiEnvelope<T>>(`/library${path}`, {
+        const res = await backendHttp.request<ApiEnvelope<T>>({
+            method,
+            url: `/library${path}`,
             timeout: 15000,
             ...config,
         });
@@ -39,4 +45,16 @@ export async function libraryGet<T>(
         }
         throw new LibraryApiError("暂时无法连接图书馆，请稍后重试");
     }
+}
+
+export function libraryGet<T>(path: string, config?: AxiosRequestConfig): Promise<T> {
+    return libraryRequest<T>("GET", path, config);
+}
+
+export function libraryPost<T>(
+    path: string,
+    data?: unknown,
+    config?: AxiosRequestConfig,
+): Promise<T> {
+    return libraryRequest<T>("POST", path, {...config, data: data ?? {}});
 }

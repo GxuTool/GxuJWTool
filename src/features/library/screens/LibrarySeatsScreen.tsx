@@ -1,25 +1,47 @@
 import React, {useCallback, useEffect, useMemo, useState} from "react";
 import {RefreshControl, ScrollView, StyleSheet, View} from "react-native";
 import {Button, LinearProgress, Text, useTheme} from "@rneui/themed";
+import {useRoute} from "@react-navigation/native";
 import axios from "axios";
-import {UnCard, UnPressable} from "@/components/un-ui";
+import {Icon, UnCard, UnPressable} from "@/components/un-ui";
 import {Color} from "@/shared/color.ts";
 import {libraryCatalogApi} from "../api/catalogApi.ts";
 import type {SeatAreasResponse} from "../api/types.ts";
 import {formatClockTime, seatOccupancySummary} from "../utils/libraryHelpers.ts";
 import {LibraryStateView} from "../components/LibraryStateView.tsx";
+import {SeatLoginPanel} from "../components/SeatLoginPanel.tsx";
+import {SeatWorkspacePanel} from "../components/SeatWorkspacePanel.tsx";
+import {useSeatSessionStore} from "../store/useSeatSessionStore.ts";
 
 type FloorFilter = number | "all" | "other";
+type SeatTab = "areas" | "booking";
 
 export function LibrarySeatsScreen() {
+    const route = useRoute<any>();
     const {theme} = useTheme();
+    const session = useSeatSessionStore(s => s.session);
+    const clearSession = useSeatSessionStore(s => s.clearSession);
 
+    const [activeTab, setActiveTab] = useState<SeatTab>(
+        route.params?.tab === "booking" ? "booking" : "areas",
+    );
+    const [expiredNotice, setExpiredNotice] = useState("");
     const [data, setData] = useState<SeatAreasResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
     const [floor, setFloor] = useState<FloorFilter>("all");
     const [onlyAvailable, setOnlyAvailable] = useState(false);
+
+    const handleSessionExpired = useCallback(() => {
+        clearSession();
+        setExpiredNotice("馆方座位登录已过期，请重新登录。");
+    }, [clearSession]);
+
+    const handleSignedOut = useCallback(() => {
+        clearSession();
+        setExpiredNotice("");
+    }, [clearSession]);
 
     const loadAreas = useCallback(async (signal?: AbortSignal) => {
         setError("");
@@ -63,29 +85,8 @@ export function LibrarySeatsScreen() {
             }));
     }, [data, floor, onlyAvailable]);
 
-    if (loading && !data) {
-        return <LibraryStateView mode="loading" title="正在读取各分区座位…" />;
-    }
-
-    if (error && !data) {
-        return (
-            <LibraryStateView
-                mode="error"
-                title={error}
-                onRetry={() => {
-                    setLoading(true);
-                    loadAreas().finally(() => setLoading(false));
-                }}
-            />
-        );
-    }
-
-    if (!data) {
-        return <LibraryStateView mode="empty" title="馆方暂未公布分区余位" />;
-    }
-
-    const overall = seatOccupancySummary(data.available, data.inUse);
-    const updatedAt = formatClockTime(data.checkedAt);
+    const overall = seatOccupancySummary(data?.available ?? null, data?.inUse ?? null);
+    const updatedAt = formatClockTime(data?.checkedAt);
     const toneColor = (tone: "good" | "tight" | "full" | "unknown") =>
         tone === "full"
             ? theme.colors.error
@@ -93,21 +94,112 @@ export function LibrarySeatsScreen() {
               ? theme.colors.warning
               : theme.colors.primary;
 
+    const renderTabSwitcher = () => (
+        <UnCard style={styles.tabCard}>
+            <View style={styles.tabRow}>
+                <UnPressable
+                    style={[
+                        styles.tabItem,
+                        activeTab === "areas" && {
+                            backgroundColor: Color(theme.colors.primary).setAlpha(0.14).rgbaString,
+                        },
+                    ]}
+                    onPress={() => setActiveTab("areas")}>
+                    <Icon
+                        name="floor-plan"
+                        size={17}
+                        color={activeTab === "areas" ? theme.colors.primary : theme.colors.grey2}
+                    />
+                    <Text
+                        style={[
+                            styles.tabLabel,
+                            {color: activeTab === "areas" ? theme.colors.primary : theme.colors.grey2},
+                        ]}>
+                        分区余位
+                    </Text>
+                </UnPressable>
+                <UnPressable
+                    style={[
+                        styles.tabItem,
+                        activeTab === "booking" && {
+                            backgroundColor: Color(theme.colors.primary).setAlpha(0.14).rgbaString,
+                        },
+                    ]}
+                    onPress={() => setActiveTab("booking")}>
+                    <Icon
+                        name="calendar-check-outline"
+                        size={17}
+                        color={activeTab === "booking" ? theme.colors.primary : theme.colors.grey2}
+                    />
+                    <Text
+                        style={[
+                            styles.tabLabel,
+                            {color: activeTab === "booking" ? theme.colors.primary : theme.colors.grey2},
+                        ]}>
+                        座位预约
+                    </Text>
+                </UnPressable>
+            </View>
+        </UnCard>
+    );
+
     return (
         <ScrollView
             contentContainerStyle={styles.container}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-            <UnCard style={styles.card}>
-                <View style={styles.summaryHead}>
-                    <View>
-                        <Text style={[styles.sectionTitle, {color: theme.colors.black}]}>全馆分区统计</Text>
-                        {updatedAt ? (
-                            <Text style={[styles.subText, {color: theme.colors.grey2}]}>
-                                图书馆官网 · {updatedAt} 更新
-                            </Text>
-                        ) : null}
-                    </View>
-                </View>
+            refreshControl={
+                activeTab === "areas" ? (
+                    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+                ) : undefined
+            }>
+            {renderTabSwitcher()}
+
+            {activeTab === "booking" ? (
+                session ? (
+                    <SeatWorkspacePanel
+                        session={session}
+                        onSessionExpired={handleSessionExpired}
+                        onSignedOut={handleSignedOut}
+                    />
+                ) : (
+                    <SeatLoginPanel notice={expiredNotice} />
+                )
+            ) : loading && !data ? (
+                <LibraryStateView mode="loading" title="正在读取各分区座位…" />
+            ) : error && !data ? (
+                <LibraryStateView
+                    mode="error"
+                    title={error}
+                    onRetry={() => {
+                        setLoading(true);
+                        loadAreas().finally(() => setLoading(false));
+                    }}
+                />
+            ) : !data ? (
+                <LibraryStateView mode="empty" title="馆方暂未公布分区余位" />
+            ) : (
+                <>
+                    <UnCard style={styles.card}>
+                        <View style={styles.summaryHead}>
+                            <View>
+                                <Text style={[styles.sectionTitle, {color: theme.colors.black}]}>全馆分区统计</Text>
+                                {updatedAt ? (
+                                    <Text style={[styles.subText, {color: theme.colors.grey2}]}>
+                                        图书馆官网 · {updatedAt} 更新
+                                    </Text>
+                                ) : null}
+                            </View>
+                            <UnPressable
+                                style={[
+                                    styles.quickBookBtn,
+                                    {backgroundColor: Color(theme.colors.primary).setAlpha(0.14).rgbaString},
+                                ]}
+                                onPress={() => setActiveTab("booking")}>
+                                <Icon name="calendar-check-outline" size={14} color={theme.colors.primary} />
+                                <Text style={{fontSize: 12, fontWeight: "600", color: theme.colors.primary}}>
+                                    去预约
+                                </Text>
+                            </UnPressable>
+                        </View>
 
                 <View style={styles.metricGrid}>
                     <View
@@ -322,6 +414,8 @@ export function LibrarySeatsScreen() {
                     })
                 )}
             </UnCard>
+                </>
+            )}
         </ScrollView>
     );
 }
@@ -330,6 +424,35 @@ const styles = StyleSheet.create({
     container: {
         padding: 14,
         gap: 12,
+    },
+    tabCard: {
+        borderRadius: 14,
+        padding: 6,
+    },
+    tabRow: {
+        flexDirection: "row",
+        gap: 6,
+    },
+    tabItem: {
+        flex: 1,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+        height: 40,
+        borderRadius: 10,
+    },
+    tabLabel: {
+        fontSize: 14,
+        fontWeight: "600",
+    },
+    quickBookBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 4,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 999,
     },
     card: {
         borderRadius: 14,

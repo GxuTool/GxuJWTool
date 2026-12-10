@@ -395,7 +395,7 @@ export function ToolboxStack() {
                         default: m.LibrarySeatsScreen,
                     })),
                 )}
-                options={{title: "分区座位余位", headerRight: () => null}}
+                options={{title: "座位查询与预约", headerRight: () => null}}
             />
         </Stack.Navigator>
     );
