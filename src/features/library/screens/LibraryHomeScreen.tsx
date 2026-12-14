@@ -7,6 +7,7 @@ import {Icon, UnCard, UnPressable} from "@/components/un-ui";
 import {Color} from "@/shared/color.ts";
 import {useWebView} from "@/hooks/app.ts";
 import {libraryCatalogApi} from "../api/catalogApi.ts";
+import {libraryErrorMessage} from "../api/client.ts";
 import type {LiveSeatStatus} from "../api/types.ts";
 import {formatClockTime, seatOccupancySummary} from "../utils/libraryHelpers.ts";
 
@@ -28,7 +29,7 @@ export function LibraryHomeScreen() {
             setSeatStatus(data);
         } catch (err) {
             if (axios.isCancel(err)) return;
-            setError(err instanceof Error ? err.message : "暂时无法获取座位状态");
+            setError(libraryErrorMessage(err));
         }
     }, []);
 
@@ -51,9 +52,10 @@ export function LibraryHomeScreen() {
         navigation.navigate("LibrarySearch", {keyword: q});
     };
 
-    const occupancy = seatStatus
-        ? seatOccupancySummary(seatStatus.available, seatStatus.inUse)
-        : seatOccupancySummary(null, null);
+    const occupancy = seatOccupancySummary(
+        seatStatus?.available ?? null,
+        seatStatus?.inUse ?? null,
+    );
     const updatedAt = formatClockTime(seatStatus?.checkedAt);
 
     const progressColor =

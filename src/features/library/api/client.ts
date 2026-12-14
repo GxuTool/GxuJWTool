@@ -47,6 +47,10 @@ export async function libraryRequest<T>(
     }
 }
 
+export function libraryErrorMessage(err: unknown): string {
+    return err instanceof Error ? err.message : "暂时无法连接图书馆，请稍后重试";
+}
+
 export function libraryGet<T>(path: string, config?: AxiosRequestConfig): Promise<T> {
     return libraryRequest<T>("GET", path, config);
 }

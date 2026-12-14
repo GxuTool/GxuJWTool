@@ -4,14 +4,65 @@ import {Button, Text, useTheme} from "@rneui/themed";
 import axios from "axios";
 import {Icon, UnPressable} from "@/components/un-ui";
 import {Color} from "@/shared/color.ts";
-import {LibraryApiError} from "../api/client.ts";
+import {LibraryApiError, libraryErrorMessage} from "../api/client.ts";
 import {librarySeatApi} from "../api/seatWorkspaceApi.ts";
-import type {SeatBookView, SeatChoice, SeatItem, SeatReserveResult} from "../api/types.ts";
+import type {SeatChoice, SeatReserveResult, SelectedSeatTarget} from "../api/types.ts";
+import {SeatOptionChip} from "./workspace/SeatOptionChip.tsx";
 
-export interface SelectedSeatTarget {
-    seat: SeatItem;
-    date: string;
-    view: SeatBookView;
+interface TimeChoiceSectionProps {
+    label: string;
+    loading: boolean;
+    loadingText: string;
+    emptyText: string;
+    choices: SeatChoice[];
+    selected: string | null;
+    onSelect: (value: string) => void;
+    topGap?: boolean;
+}
+
+function TimeChoiceSection({
+    label,
+    loading,
+    loadingText,
+    emptyText,
+    choices,
+    selected,
+    onSelect,
+    topGap,
+}: TimeChoiceSectionProps) {
+    const {theme} = useTheme();
+    return (
+        <>
+            <Text
+                style={[
+                    styles.stepLabel,
+                    topGap && styles.secondStep,
+                    {color: theme.colors.black},
+                ]}>
+                {label}
+            </Text>
+            {loading ? (
+                <View style={styles.loadingRow}>
+                    <ActivityIndicator size="small" color={theme.colors.primary} />
+                    <Text style={{color: theme.colors.grey2, fontSize: 12.5}}>{loadingText}</Text>
+                </View>
+            ) : choices.length === 0 ? (
+                <Text style={[styles.emptyHint, {color: theme.colors.grey2}]}>{emptyText}</Text>
+            ) : (
+                <View style={styles.chipGrid}>
+                    {choices.map(item => (
+                        <SeatOptionChip
+                            key={item.value}
+                            label={item.label}
+                            size="md"
+                            active={selected === item.value}
+                            onPress={() => onSelect(item.value)}
+                        />
+                    ))}
+                </View>
+            )}
+        </>
+    );
 }
 
 interface SeatReserveModalProps {
@@ -61,6 +112,7 @@ export function SeatReserveModal({
                     },
                     controller.signal,
                 );
+                if (controller.signal.aborted) return;
                 if (startValue) {
                     setEndChoices(res.options);
                 } else {
@@ -69,14 +121,14 @@ export function SeatReserveModal({
                     if (loc) setLocation(loc);
                 }
             } catch (err) {
-                if (axios.isCancel(err)) return;
+                if (axios.isCancel(err) || controller.signal.aborted) return;
                 if (err instanceof LibraryApiError && err.isSessionExpired) {
                     onSessionExpired();
                     return;
                 }
-                setError(err instanceof Error ? err.message : "读取可预约时段失败");
+                setError(libraryErrorMessage(err));
             } finally {
-                setTimeLoading(false);
+                if (!controller.signal.aborted) setTimeLoading(false);
             }
         },
         [session, onSessionExpired],
@@ -120,7 +172,7 @@ export function SeatReserveModal({
                 onSessionExpired();
                 return;
             }
-            setError(err instanceof Error ? err.message : "提交预约失败");
+            setError(libraryErrorMessage(err));
         } finally {
             setSubmitting(false);
         }
@@ -161,96 +213,27 @@ export function SeatReserveModal({
                     ) : null}
 
                     <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollContent}>
-                        <Text style={[styles.stepLabel, {color: theme.colors.black}]}>1. 选择开始时间</Text>
-                        {timeLoading && startChoices.length === 0 ? (
-                            <View style={styles.loadingRow}>
-                                <ActivityIndicator size="small" color={theme.colors.primary} />
-                                <Text style={{color: theme.colors.grey2, fontSize: 12.5}}>
-                                    正在读取可预约开始时间…
-                                </Text>
-                            </View>
-                        ) : startChoices.length === 0 ? (
-                            <Text style={[styles.emptyHint, {color: theme.colors.grey2}]}>
-                                暂无可用开始时段
-                            </Text>
-                        ) : (
-                            <View style={styles.chipGrid}>
-                                {startChoices.map(item => {
-                                    const active = start === item.value;
-                                    return (
-                                        <UnPressable
-                                            key={item.value}
-                                            style={[
-                                                styles.timeChip,
-                                                {
-                                                    backgroundColor: active
-                                                        ? theme.colors.primary
-                                                        : Color(theme.colors.grey4).setAlpha(0.55).rgbaString,
-                                                },
-                                            ]}
-                                            onPress={() => handleChooseStart(item.value)}>
-                                            <Text
-                                                style={{
-                                                    fontSize: 12.5,
-                                                    fontWeight: "600",
-                                                    color: active ? "#fff" : theme.colors.black,
-                                                }}>
-                                                {item.label}
-                                            </Text>
-                                        </UnPressable>
-                                    );
-                                })}
-                            </View>
-                        )}
+                        <TimeChoiceSection
+                            label="1. 选择开始时间"
+                            loading={timeLoading && startChoices.length === 0}
+                            loadingText="正在读取可预约开始时间…"
+                            emptyText="暂无可用开始时段"
+                            choices={startChoices}
+                            selected={start}
+                            onSelect={handleChooseStart}
+                        />
 
                         {start ? (
-                            <>
-                                <Text style={[styles.stepLabel, styles.secondStep, {color: theme.colors.black}]}>
-                                    2. 选择结束时间
-                                </Text>
-                                {timeLoading ? (
-                                    <View style={styles.loadingRow}>
-                                        <ActivityIndicator size="small" color={theme.colors.primary} />
-                                        <Text style={{color: theme.colors.grey2, fontSize: 12.5}}>
-                                            正在读取结束时间…
-                                        </Text>
-                                    </View>
-                                ) : endChoices.length === 0 ? (
-                                    <Text style={[styles.emptyHint, {color: theme.colors.grey2}]}>
-                                        该开始时间暂无可选结束时段
-                                    </Text>
-                                ) : (
-                                    <View style={styles.chipGrid}>
-                                        {endChoices.map(item => {
-                                            const active = end === item.value;
-                                            return (
-                                                <UnPressable
-                                                    key={item.value}
-                                                    style={[
-                                                        styles.timeChip,
-                                                        {
-                                                            backgroundColor: active
-                                                                ? theme.colors.primary
-                                                                : Color(theme.colors.grey4)
-                                                                      .setAlpha(0.55)
-                                                                      .rgbaString,
-                                                        },
-                                                    ]}
-                                                    onPress={() => setEnd(item.value)}>
-                                                    <Text
-                                                        style={{
-                                                            fontSize: 12.5,
-                                                            fontWeight: "600",
-                                                            color: active ? "#fff" : theme.colors.black,
-                                                        }}>
-                                                        {item.label}
-                                                    </Text>
-                                                </UnPressable>
-                                            );
-                                        })}
-                                    </View>
-                                )}
-                            </>
+                            <TimeChoiceSection
+                                label="2. 选择结束时间"
+                                loading={timeLoading}
+                                loadingText="正在读取结束时间…"
+                                emptyText="该开始时间暂无可选结束时段"
+                                choices={endChoices}
+                                selected={end}
+                                onSelect={setEnd}
+                                topGap
+                            />
                         ) : null}
                     </ScrollView>
 
@@ -341,11 +324,6 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         flexWrap: "wrap",
         gap: 8,
-    },
-    timeChip: {
-        paddingHorizontal: 12,
-        paddingVertical: 7,
-        borderRadius: 8,
     },
     actions: {
         flexDirection: "row",

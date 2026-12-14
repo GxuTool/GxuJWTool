@@ -1,9 +1,10 @@
 import React from "react";
-import {ScrollView, StyleSheet, View} from "react-native";
-import {Text, useTheme} from "@rneui/themed";
+import {ScrollView, StyleSheet, TextInput, View} from "react-native";
+import {Button, Text, useTheme} from "@rneui/themed";
 import {Icon, UnCard, UnPressable} from "@/components/un-ui";
 import {Color} from "@/shared/color.ts";
-import {useSeatWorkspace, WORKSPACE_VIEW_TABS} from "../hooks/useSeatWorkspace.ts";
+import {useSeatWorkspace} from "../hooks/useSeatWorkspace.ts";
+import {WORKSPACE_VIEW_TABS} from "../utils/libraryHelpers.ts";
 import {LibraryStateView} from "./LibraryStateView.tsx";
 import {SeatReserveModal} from "./SeatReserveModal.tsx";
 import {SeatFilterCard} from "./workspace/SeatFilterCard.tsx";
@@ -69,22 +70,22 @@ export function SeatWorkspacePanel({
                 ))}
             </ScrollView>
 
-            {ws.notice ? (
+            {ws.notice.text ? (
                 <UnCard
                     style={[
                         styles.bannerCard,
                         {
                             backgroundColor: Color(
-                                ws.noticeConfirmed ? theme.colors.success : theme.colors.primary,
+                                ws.notice.confirmed ? theme.colors.success : theme.colors.primary,
                             ).setAlpha(0.12).rgbaString,
                         },
                     ]}>
                     <Text
                         style={[
                             styles.bannerText,
-                            {color: ws.noticeConfirmed ? theme.colors.success : theme.colors.black},
+                            {color: ws.notice.confirmed ? theme.colors.success : theme.colors.black},
                         ]}>
-                        {ws.notice}
+                        {ws.notice.text}
                     </Text>
                     {!ws.isRecords ? (
                         <UnPressable onPress={() => ws.setView("reservations")}>
@@ -110,55 +111,104 @@ export function SeatWorkspacePanel({
                 <LibraryStateView mode="loading" title="正在读取馆方工作台…" />
             ) : (
                 <>
-                    {!ws.isRecords && ws.filterKeys.length > 0 ? (
+                    {!ws.isRecords && ws.filter.keys.length > 0 ? (
                         <SeatFilterCard
-                            view={ws.view}
-                            filterKeys={ws.filterKeys}
-                            filtersConfig={ws.filtersConfig}
-                            values={ws.values}
-                            seatNumber={ws.seatNumber}
-                            working={ws.working}
-                            onSelectFilter={ws.selectFilter}
-                            onChangeSeatNumber={ws.setSeatNumber}
-                            onSearch={byNumber => ws.searchSeats(byNumber, false)}
-                            onFindRooms={ws.findRooms}
-                        />
+                            filterKeys={ws.filter.keys}
+                            filtersConfig={ws.filter.config}
+                            values={ws.filter.values}
+                            onSelectFilter={ws.filter.select}>
+                            {ws.view === "self" ? (
+                                <View style={styles.selfActions}>
+                                    <View
+                                        style={[
+                                            styles.seatInputWrap,
+                                            {
+                                                borderColor: Color(theme.colors.grey3)
+                                                    .setAlpha(0.5)
+                                                    .rgbaString,
+                                                backgroundColor: Color(theme.colors.background)
+                                                    .setAlpha(0.7)
+                                                    .rgbaString,
+                                            },
+                                        ]}>
+                                        <TextInput
+                                            value={ws.filter.seatNumber}
+                                            onChangeText={ws.filter.setSeatNumber}
+                                            placeholder="按座位号查找（可选）"
+                                            placeholderTextColor={theme.colors.grey3}
+                                            maxLength={24}
+                                            returnKeyType="search"
+                                            onSubmitEditing={() => ws.seats.search(true)}
+                                            style={[styles.seatInput, {color: theme.colors.black}]}
+                                        />
+                                    </View>
+                                    <View style={styles.btnRow}>
+                                        <Button
+                                            title="按条件查询"
+                                            radius="md"
+                                            size="sm"
+                                            loading={ws.working}
+                                            onPress={() => ws.seats.search(false)}
+                                            containerStyle={styles.flexBtn}
+                                        />
+                                        <Button
+                                            title="按座位号找"
+                                            type="outline"
+                                            radius="md"
+                                            size="sm"
+                                            disabled={!ws.filter.seatNumber.trim() || ws.working}
+                                            onPress={() => ws.seats.search(true)}
+                                            containerStyle={styles.flexBtn}
+                                        />
+                                    </View>
+                                </View>
+                            ) : null}
+
+                            {ws.view === "map" ? (
+                                <Button
+                                    title="查看该楼层房间"
+                                    radius="md"
+                                    size="sm"
+                                    loading={ws.working}
+                                    onPress={ws.map.findRooms}
+                                />
+                            ) : null}
+                        </SeatFilterCard>
                     ) : null}
 
-                    {ws.view === "map" && ws.queried ? (
+                    {ws.view === "map" && ws.map.queried ? (
                         <SeatMapCard
-                            roomChoices={ws.roomChoices}
-                            selectedRoom={ws.selectedRoom}
-                            layout={ws.layout}
+                            roomChoices={ws.map.roomChoices}
+                            selectedRoom={ws.map.selectedRoom}
+                            layout={ws.map.layout}
                             working={ws.working}
-                            onOpenLayout={ws.openLayout}
-                            onSelectSeat={ws.openSeat}
+                            onOpenLayout={ws.map.openLayout}
+                            onSelectSeat={ws.reserve.open}
                         />
                     ) : null}
 
-                    {(ws.view === "self" && ws.queried) || ws.view === "favorites" ? (
+                    {(ws.view === "self" && ws.seats.queried) || ws.view === "favorites" ? (
                         <SeatListCard
+                            key={ws.view}
                             title={ws.view === "favorites" ? "常用座位" : "查询结果"}
                             emptyText={
                                 ws.view === "favorites" ? "暂无常用座位" : "没有符合条件的座位"
                             }
-                            seats={ws.seats}
-                            onlyFree={ws.onlyFree}
-                            hasMore={ws.view === "self" && Boolean(ws.next)}
+                            seats={ws.seats.items}
+                            hasMore={ws.seats.hasMore}
                             working={ws.working}
-                            onToggleOnlyFree={ws.toggleOnlyFree}
-                            onSelectSeat={ws.openSeat}
-                            onLoadMore={() => ws.searchSeats(false, true)}
+                            onSelectSeat={ws.reserve.open}
+                            onLoadMore={ws.seats.loadMore}
                         />
                     ) : null}
 
                     {ws.isRecords ? (
                         <SeatRecordListCard
                             title={ws.view === "reservations" ? "我的预约" : "违约记录"}
-                            records={ws.records}
-                            hasMore={Boolean(ws.next)}
+                            records={ws.records.items}
+                            hasMore={ws.records.hasMore}
                             working={ws.working}
-                            onLoadMore={ws.loadMoreRecords}
+                            onLoadMore={ws.records.loadMore}
                         />
                     ) : null}
                 </>
@@ -166,9 +216,9 @@ export function SeatWorkspacePanel({
 
             <SeatReserveModal
                 session={session}
-                target={ws.reserveTarget}
-                onClose={ws.closeReserve}
-                onReserved={ws.handleReserved}
+                target={ws.reserve.target}
+                onClose={ws.reserve.close}
+                onReserved={ws.reserve.onReserved}
                 onSessionExpired={onSessionExpired}
             />
         </View>
@@ -219,5 +269,27 @@ const styles = StyleSheet.create({
     bannerText: {
         fontSize: 13,
         lineHeight: 19,
+    },
+    selfActions: {
+        gap: 10,
+        marginTop: 2,
+    },
+    seatInputWrap: {
+        borderWidth: 1,
+        borderRadius: 10,
+        paddingHorizontal: 10,
+        height: 40,
+        justifyContent: "center",
+    },
+    seatInput: {
+        fontSize: 14,
+        paddingVertical: 0,
+    },
+    btnRow: {
+        flexDirection: "row",
+        gap: 8,
+    },
+    flexBtn: {
+        flex: 1,
     },
 });

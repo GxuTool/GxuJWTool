@@ -6,6 +6,7 @@ import axios from "axios";
 import {Icon, UnCard, UnPressable} from "@/components/un-ui";
 import {Color} from "@/shared/color.ts";
 import {libraryCatalogApi} from "../api/catalogApi.ts";
+import {libraryErrorMessage} from "../api/client.ts";
 import type {RankedBook} from "../api/types.ts";
 import {LibraryStateView} from "../components/LibraryStateView.tsx";
 
@@ -31,7 +32,7 @@ export function LibraryRankingScreen() {
             setBooks(data);
         } catch (err) {
             if (axios.isCancel(err)) return;
-            setError(err instanceof Error ? err.message : "读取借阅排行榜失败");
+            setError(libraryErrorMessage(err));
         }
     }, []);
 

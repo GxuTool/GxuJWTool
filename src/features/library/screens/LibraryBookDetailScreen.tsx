@@ -8,6 +8,7 @@ import {Icon, UnCard, UnPressable} from "@/components/un-ui";
 import {useUnToast} from "@/components/un-ui/UnToast.tsx";
 import {Color} from "@/shared/color.ts";
 import {libraryCatalogApi} from "../api/catalogApi.ts";
+import {libraryErrorMessage} from "../api/client.ts";
 import type {LibraryBookDetail} from "../api/types.ts";
 import {holdingStatusMeta} from "../utils/libraryHelpers.ts";
 import {LibraryStateView} from "../components/LibraryStateView.tsx";
@@ -33,7 +34,7 @@ export function LibraryBookDetailScreen() {
                 setBook(data);
             } catch (err) {
                 if (axios.isCancel(err)) return;
-                setError(err instanceof Error ? err.message : "读取书目详情失败");
+                setError(libraryErrorMessage(err));
             }
         },
         [bookId],

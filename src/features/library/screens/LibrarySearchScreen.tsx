@@ -12,6 +12,7 @@ import axios from "axios";
 import {Icon, UnCard, UnPressable} from "@/components/un-ui";
 import {Color} from "@/shared/color.ts";
 import {libraryCatalogApi} from "../api/catalogApi.ts";
+import {libraryErrorMessage} from "../api/client.ts";
 import type {LibraryBookSummary, SearchField} from "../api/types.ts";
 import {LibraryStateView} from "../components/LibraryStateView.tsx";
 
@@ -64,17 +65,20 @@ export function LibrarySearchScreen() {
 
         try {
             const res = await libraryCatalogApi.searchBooks(trimmed, f, targetPage, controller.signal);
+            if (controller.signal.aborted) return;
             setTotal(res.total);
             setPages(res.pages);
             setPage(targetPage);
             setQueried(true);
             setBooks(prev => (append ? [...prev, ...res.books] : res.books));
         } catch (err) {
-            if (axios.isCancel(err)) return;
-            setError(err instanceof Error ? err.message : "检索失败，请稍后重试");
+            if (axios.isCancel(err) || controller.signal.aborted) return;
+            setError(libraryErrorMessage(err));
         } finally {
-            setLoading(false);
-            setLoadingMore(false);
+            if (!controller.signal.aborted) {
+                setLoading(false);
+                setLoadingMore(false);
+            }
         }
     }, []);
 

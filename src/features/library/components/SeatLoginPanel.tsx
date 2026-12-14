@@ -5,6 +5,7 @@ import axios from "axios";
 import {Icon, UnCard, UnPressable} from "@/components/un-ui";
 import {useUnToast} from "@/components/un-ui/UnToast.tsx";
 import {Color} from "@/shared/color.ts";
+import {libraryErrorMessage} from "../api/client.ts";
 import {librarySeatApi} from "../api/seatWorkspaceApi.ts";
 import type {SeatChallenge} from "../api/types.ts";
 import {useSeatSessionStore} from "../store/useSeatSessionStore.ts";
@@ -50,7 +51,7 @@ export function SeatLoginPanel({notice}: SeatLoginPanelProps) {
             if (!controller.signal.aborted) setChallenge(data);
         } catch (err) {
             if (axios.isCancel(err)) return;
-            setError(err instanceof Error ? err.message : "获取馆方验证码失败");
+            setError(libraryErrorMessage(err));
         } finally {
             if (!controller.signal.aborted) setCaptchaLoading(false);
         }
@@ -61,8 +62,12 @@ export function SeatLoginPanel({notice}: SeatLoginPanelProps) {
         return () => abortRef.current?.abort();
     }, [loadCaptcha]);
 
+    const canSubmit = Boolean(
+        !signingIn && challenge && account.trim() && password && answer.trim(),
+    );
+
     const handleSignIn = async () => {
-        if (signingIn || !challenge || !account.trim() || !password || !answer.trim()) return;
+        if (!canSubmit || !challenge) return;
         setSigningIn(true);
         setError("");
         let ok = false;
@@ -80,9 +85,7 @@ export function SeatLoginPanel({notice}: SeatLoginPanelProps) {
             const toast = createToast("馆方座位系统登录成功", undefined, "success");
             toast.close(2000);
         } catch (err) {
-            if (!axios.isCancel(err)) {
-                setError(err instanceof Error ? err.message : "登录馆方座位系统失败");
-            }
+            setError(libraryErrorMessage(err));
         } finally {
             setSigningIn(false);
             setChallenge(null);
@@ -98,10 +101,6 @@ export function SeatLoginPanel({notice}: SeatLoginPanelProps) {
             backgroundColor: Color(theme.colors.background).setAlpha(0.7).rgbaString,
         },
     ];
-
-    const canSubmit = Boolean(
-        !signingIn && challenge && account.trim() && password && answer.trim(),
-    );
 
     return (
         <UnCard style={styles.card}>

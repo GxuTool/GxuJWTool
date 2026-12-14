@@ -1,4 +1,4 @@
-import React, {useMemo} from "react";
+import React, {useMemo, useState} from "react";
 import {StyleSheet, View} from "react-native";
 import {Button, Text, useTheme} from "@rneui/themed";
 import {UnCard, UnPressable} from "@/components/un-ui";
@@ -11,10 +11,8 @@ interface SeatListCardProps {
     title: string;
     emptyText: string;
     seats: SeatItem[];
-    onlyFree: boolean;
     hasMore: boolean;
     working: boolean;
-    onToggleOnlyFree: () => void;
     onSelectSeat: (seat: SeatItem) => void;
     onLoadMore: () => void;
 }
@@ -23,14 +21,13 @@ export function SeatListCard({
     title,
     emptyText,
     seats,
-    onlyFree,
     hasMore,
     working,
-    onToggleOnlyFree,
     onSelectSeat,
     onLoadMore,
 }: SeatListCardProps) {
     const {theme} = useTheme();
+    const [onlyFree, setOnlyFree] = useState(false);
 
     const summary = useMemo(() => countSeatsSummary(seats), [seats]);
     const visibleSeats = useMemo(
@@ -44,7 +41,11 @@ export function SeatListCard({
                 <Text style={[styles.sectionTitle, {color: theme.colors.black}]}>
                     {title}（空闲 {summary.free} / 共 {summary.total}）
                 </Text>
-                <SeatOptionChip label="仅看空闲" active={onlyFree} onPress={onToggleOnlyFree} />
+                <SeatOptionChip
+                    label="仅看空闲"
+                    active={onlyFree}
+                    onPress={() => setOnlyFree(v => !v)}
+                />
             </View>
 
             {visibleSeats.length === 0 ? (

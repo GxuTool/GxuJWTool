@@ -114,3 +114,9 @@ export interface SeatReserveResult {
     confirmed: boolean;
     message: string;
 }
+
+export interface SelectedSeatTarget {
+    seat: SeatItem;
+    date: string;
+    view: SeatBookView;
+}

@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import axios from "axios";
 import {useUnToast} from "@/components/un-ui/UnToast.tsx";
-import {LibraryApiError} from "../api/client.ts";
+import {LibraryApiError, libraryErrorMessage} from "../api/client.ts";
 import {librarySeatApi} from "../api/seatWorkspaceApi.ts";
 import type {
     SeatBookView,
@@ -9,28 +9,9 @@ import type {
     SeatItem,
     SeatReserveResult,
     SeatView,
+    SelectedSeatTarget,
 } from "../api/types.ts";
-import type {SelectedSeatTarget} from "../components/SeatReserveModal.tsx";
-
-export const WORKSPACE_VIEW_TABS: {value: SeatView; label: string}[] = [
-    {value: "self", label: "自选座位"},
-    {value: "map", label: "布局选座"},
-    {value: "favorites", label: "常用座位"},
-    {value: "reservations", label: "我的预约"},
-    {value: "violations", label: "违约记录"},
-];
-
-export const WORKSPACE_FILTER_LABELS: Record<string, string> = {
-    onDate: "日期",
-    building: "场馆",
-    room: "房间",
-    floor: "楼层",
-    hour: "时长",
-    startMin: "开始时间",
-    endMin: "结束时间",
-    power: "电源",
-    window: "靠窗",
-};
+import {WORKSPACE_FILTER_LABELS} from "../utils/libraryHelpers.ts";
 
 interface UseSeatWorkspaceOptions {
     session: string;
@@ -49,7 +30,6 @@ export function useSeatWorkspace({
     const [filtersConfig, setFiltersConfig] = useState<Record<string, SeatChoice[]>>({});
     const [values, setValues] = useState<Record<string, string>>({});
     const [seatNumber, setSeatNumber] = useState("");
-    const [onlyFree, setOnlyFree] = useState(false);
 
     const [seats, setSeats] = useState<SeatItem[]>([]);
     const [roomChoices, setRoomChoices] = useState<SeatChoice[]>([]);
@@ -68,8 +48,8 @@ export function useSeatWorkspace({
     const [reserveTarget, setReserveTarget] = useState<SelectedSeatTarget | null>(null);
 
     const snapshotRef = useRef<Record<string, string> | null>(null);
-    const abortRef = useRef<AbortController | null>(null);
-    const requestIdRef = useRef(0);
+    const viewAbortRef = useRef<AbortController | null>(null);
+    const actionAbortRef = useRef<AbortController | null>(null);
 
     const isRecords = view === "reservations" || view === "violations";
 
@@ -80,7 +60,7 @@ export function useSeatWorkspace({
                 onSessionExpired();
                 return;
             }
-            setError(err instanceof Error ? err.message : "馆方座位系统暂不可用");
+            setError(libraryErrorMessage(err));
         },
         [onSessionExpired],
     );
@@ -98,10 +78,10 @@ export function useSeatWorkspace({
 
     const loadView = useCallback(
         async (targetView: SeatView) => {
-            abortRef.current?.abort();
+            viewAbortRef.current?.abort();
+            actionAbortRef.current?.abort();
             const controller = new AbortController();
-            abortRef.current = controller;
-            const currentId = ++requestIdRef.current;
+            viewAbortRef.current = controller;
 
             setReserveTarget(null);
             clearQuery();
@@ -116,7 +96,7 @@ export function useSeatWorkspace({
             setWorking(false);
             try {
                 const data = await librarySeatApi.getView(session, targetView, controller.signal);
-                if (currentId !== requestIdRef.current) return;
+                if (controller.signal.aborted) return;
                 const nextFilters = data.filters ?? {};
                 setFiltersConfig(nextFilters);
                 setValues({onDate: nextFilters.onDate?.[0]?.value ?? ""});
@@ -125,9 +105,9 @@ export function useSeatWorkspace({
                 setNotice(data.notice ?? "");
                 setNext(data.next ?? null);
             } catch (err) {
-                if (currentId === requestIdRef.current) handleApiError(err);
+                if (!controller.signal.aborted) handleApiError(err);
             } finally {
-                if (currentId === requestIdRef.current) setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         },
         [session, clearQuery, handleApiError],
@@ -135,26 +115,32 @@ export function useSeatWorkspace({
 
     useEffect(() => {
         loadView(view);
-        return () => abortRef.current?.abort();
+        return () => {
+            viewAbortRef.current?.abort();
+            actionAbortRef.current?.abort();
+        };
     }, [view, loadView]);
 
     const runAction = useCallback(
         async <T,>(
-            task: (signal?: AbortSignal) => Promise<T>,
+            task: (signal: AbortSignal) => Promise<T>,
             onSuccess: (res: T) => void,
+            cancelPrevious = true,
         ) => {
-            if (working) return;
-            const currentId = requestIdRef.current;
-            const signal = abortRef.current?.signal;
+            if (!cancelPrevious && working) return;
+            if (cancelPrevious) actionAbortRef.current?.abort();
+            const controller = new AbortController();
+            actionAbortRef.current = controller;
+
             setWorking(true);
             setError("");
             try {
-                const res = await task(signal);
-                if (currentId === requestIdRef.current) onSuccess(res);
+                const res = await task(controller.signal);
+                if (!controller.signal.aborted) onSuccess(res);
             } catch (err) {
-                if (currentId === requestIdRef.current) handleApiError(err);
+                if (!controller.signal.aborted) handleApiError(err);
             } finally {
-                if (currentId === requestIdRef.current) setWorking(false);
+                if (!controller.signal.aborted) setWorking(false);
             }
         },
         [working, handleApiError],
@@ -162,12 +148,10 @@ export function useSeatWorkspace({
 
     const selectFilter = useCallback(
         (key: string, value: string) => {
+            const dependent = view === "map" ? "floor" : "room";
             setValues(prev => {
                 const nextVal = {...prev, [key]: value};
-                if (key === "building") {
-                    const dependent = view === "map" ? "floor" : "room";
-                    nextVal[dependent] = "";
-                }
+                if (key === "building") nextVal[dependent] = "";
                 return nextVal;
             });
 
@@ -176,10 +160,9 @@ export function useSeatWorkspace({
             }
             if (key !== "building") return;
 
-            const dependent = view === "map" ? "floor" : "room";
             if (view === "map") clearQuery();
 
-            const parent = value && value !== "null" ? value : "null";
+            const parent = value || "null";
             if (view === "map" && parent === "null") {
                 setFiltersConfig(prev => ({...prev, [dependent]: []}));
                 return;
@@ -201,30 +184,22 @@ export function useSeatWorkspace({
     );
 
     const searchSeats = useCallback(
-        (byNumber = false, more = false) => {
-            const date = values.onDate;
-            if (!date && !more) {
+        (byNumber: boolean) => {
+            if (!values.onDate) {
                 setError("请选择日期。");
                 return;
             }
-            if (byNumber && !seatNumber.trim() && !more) {
+            if (byNumber && !seatNumber.trim()) {
                 setError("请输入座位号。");
                 return;
             }
-            const params: Record<string, string> =
-                more && snapshotRef.current ? {...snapshotRef.current} : {...values};
-            if (byNumber && !more) params.name = seatNumber.trim();
-            const offset = more ? (next ?? "") : "";
+            const params: Record<string, string> = {...values};
+            if (byNumber) params.name = seatNumber.trim();
 
             runAction(
-                signal => librarySeatApi.searchSeats(session, {...params, offset}, signal),
+                signal => librarySeatApi.searchSeats(session, {...params, offset: ""}, signal),
                 res => {
-                    setSeats(prev => {
-                        if (!more) return res.seats;
-                        const merged = new Map<string, SeatItem>();
-                        for (const s of [...prev, ...res.seats]) merged.set(s.id, s);
-                        return Array.from(merged.values());
-                    });
+                    setSeats(res.seats);
                     setNext(res.next);
                     snapshotRef.current = params;
                     setResultsDate(params.onDate ?? "");
@@ -232,8 +207,25 @@ export function useSeatWorkspace({
                 },
             );
         },
-        [values, seatNumber, next, session, runAction],
+        [values, seatNumber, session, runAction],
     );
+
+    const loadMoreSeats = useCallback(() => {
+        if (!next || !snapshotRef.current) return;
+        const params = {...snapshotRef.current};
+        runAction(
+            signal => librarySeatApi.searchSeats(session, {...params, offset: next}, signal),
+            res => {
+                setSeats(prev => {
+                    const merged = new Map<string, SeatItem>();
+                    for (const s of [...prev, ...res.seats]) merged.set(s.id, s);
+                    return Array.from(merged.values());
+                });
+                setNext(res.next);
+            },
+            false,
+        );
+    }, [next, session, runAction]);
 
     const findRooms = useCallback(() => {
         const {onDate, building, floor} = values;
@@ -274,6 +266,7 @@ export function useSeatWorkspace({
                 setRecords(prev => [...prev, ...res.records]);
                 setNext(res.next);
             },
+            false,
         );
     }, [next, view, session, runAction]);
 
@@ -323,35 +316,45 @@ export function useSeatWorkspace({
         view,
         setView,
         isRecords,
-        filtersConfig,
-        filterKeys,
-        values,
-        seatNumber,
-        setSeatNumber,
-        onlyFree,
-        toggleOnlyFree: () => setOnlyFree(v => !v),
-        seats,
-        roomChoices,
-        selectedRoom,
-        layout,
-        records,
-        notice,
-        noticeConfirmed,
-        next,
-        queried,
         loading,
         working,
         error,
-        reserveTarget,
-        closeReserve: () => setReserveTarget(null),
+        notice: {text: notice, confirmed: noticeConfirmed},
+        filter: {
+            keys: filterKeys,
+            config: filtersConfig,
+            values,
+            seatNumber,
+            setSeatNumber,
+            select: selectFilter,
+        },
+        seats: {
+            items: seats,
+            queried,
+            hasMore: view === "self" && Boolean(next),
+            search: searchSeats,
+            loadMore: loadMoreSeats,
+        },
+        map: {
+            queried,
+            roomChoices,
+            selectedRoom,
+            layout,
+            findRooms,
+            openLayout,
+        },
+        records: {
+            items: records,
+            hasMore: Boolean(next),
+            loadMore: loadMoreRecords,
+        },
+        reserve: {
+            target: reserveTarget,
+            open: openSeat,
+            close: () => setReserveTarget(null),
+            onReserved: handleReserved,
+        },
         refreshView: () => loadView(view),
-        selectFilter,
-        searchSeats,
-        findRooms,
-        openLayout,
-        loadMoreRecords,
-        openSeat,
-        handleReserved,
         logout,
     };
 }

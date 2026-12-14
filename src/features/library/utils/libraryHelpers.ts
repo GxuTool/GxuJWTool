@@ -1,4 +1,25 @@
 import dayjs from "dayjs";
+import type {SeatView} from "../api/types.ts";
+
+export const WORKSPACE_VIEW_TABS: {value: SeatView; label: string}[] = [
+    {value: "self", label: "自选座位"},
+    {value: "map", label: "布局选座"},
+    {value: "favorites", label: "常用座位"},
+    {value: "reservations", label: "我的预约"},
+    {value: "violations", label: "违约记录"},
+];
+
+export const WORKSPACE_FILTER_LABELS: Record<string, string> = {
+    onDate: "日期",
+    building: "场馆",
+    room: "房间",
+    floor: "楼层",
+    hour: "时长",
+    startMin: "开始时间",
+    endMin: "结束时间",
+    power: "电源",
+    window: "靠窗",
+};
 
 export interface SeatOccupancySummary {
     total: number | null;
