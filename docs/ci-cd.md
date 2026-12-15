@@ -4,7 +4,7 @@
 
 - 当前代码面向正式版 `2.2.0 / 20200`，`package.json` 和 Android 版本名统一为 `2.2.0`。
 - `beta-ota` 注入 Beta 通道，`ota` 注入正式通道。
-- 合并到受保护的发布分支后默认自动发布。新增直接 npm 依赖时，在发布子流水线里点 `publish_ota` 的运行按钮继续。
+- 合并到受保护的发布分支后默认自动发布。新增直接 npm 依赖会写入预检日志，但不再暂停发布。
 
 ## 分支模型
 
@@ -24,18 +24,19 @@ main ──切出──> vX.X ──<── feature/fix
 
 | Job                                          | 触发                             | 行为                                                        |
 |----------------------------------------------|--------------------------------|-----------------------------------------------------------|
-| `verify_ota`、`build_ota`                     | MR → `beta-ota` / `ota`        | 校验和试打包，在日志列出新增依赖                                          |
-| `prepare_ota_publish`、`ota_publish_pipeline` | push → 受保护的 `beta-ota` / `ota` | 预检后启动子流水线，根据依赖变化选择自动或手动发布                                 |
-| `build_ota`、`publish_ota`                    | 发布子流水线                         | 生成 bundle，发布时复查并上传 COS，更新 `version.json` 和 GitLab Release |
+| `verify_ota`、`build_ota`                     | MR → `beta-ota` / `ota`        | 检查并试打包，在日志列出预检提示和新增依赖                                          |
+| `prepare_ota_publish`、`ota_publish_pipeline` | push → 受保护的 `beta-ota` / `ota` | 输出预检提示后启动自动发布子流水线                                 |
+| `build_ota`、`publish_ota`                    | 发布子流水线                         | 生成 bundle，记录预检提示并上传 COS，更新 `version.json` 和 GitLab Release |
 
-校验内容包括：
+预检提示包括：
 
 - `package.json.version` 使用纯版本号，由 CI 注入目标通道。
-- `version.json` 中必须已存在同 `versionCode` 的 APK 条目，且 `ori.official` 非空。
+- `version.json` 中应存在同 `versionCode` 的 APK 条目，且 `ori.official` 非空；真正生成发布记录时仍要求该数据完整。
 - 有可读的 `apkCommit` 时检查累计差异。旧 APK 未登记该字段时检查 MR 或 push 的差异。
-- 原生文件、图片、字体和原生构建配置变更仍会拦截。Gradle 仅移除 `versionName` 的 `beta` 后缀可以通过。
-- 已声明 npm 依赖的版本或下载地址变化，以及对应锁文件变化，允许自动发布。新增的直接依赖名会触发手动发布确认。优先与同通道、同
-  APK 版本的上一份已发布 OTA 比较依赖声明。
+- 缺少可用的比较基线时只输出提示，不阻止发布。
+- 原生文件、图片、字体和原生构建配置变更只输出兼容风险提示。Gradle 仅移除 `versionName` 的 `beta` 后缀时不再单独提示。
+- npm 依赖、下载地址、锁文件和新增直接依赖的变化只输出提示，不再阻止或暂停发布。优先与同通道、同 APK 版本的上一份已发布 OTA
+  比较依赖声明。
 - 新 OTA 的 `versionCode` 必须大于同版本下已有 OTA。
 - bundle 内容相同（`sha256`）时复用已有 OTA 条目，不重复追加。
 
@@ -89,8 +90,7 @@ pnpm build-ota --channel release
 
 - **通道不匹配**：核对目标分支和 `--channel`。
 - **找不到 APK 条目**：先发整包。OTA 不能先于对应 `versionCode` 的 APK 发布，否则没有客户端能收到。
-- **发布等待确认**：查看 `prepare_ota_publish` 日志中的新增 npm 依赖，确认后在子流水线运行 `publish_ota`。
-- **OTA 被拒绝**：检查原生代码、构建配置、`src/pictures/` 或图片、字体是否变化。
+- **预检提示**：查看 `prepare_ota_publish` 或 Jenkins 日志中的原生与依赖变化提示；预检提示不会阻塞发布。
 - **CDN 缓存**：脚本会给 `version.json` 设置 `Cache-Control: no-cache`，但仍建议在腾讯云控制台刷新该路径。
 - **重复发布**：相同 bundle 会按 `sha256` 复用；如果只是想重试上传，直接重跑流水线即可。
 - **Release 401/403**：确认 job token 未被禁用；否则配置 `GITLAB_API_TOKEN`，并给 `api` 权限。发布者至少需要 Developer 角色。

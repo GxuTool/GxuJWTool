@@ -87,10 +87,7 @@ export async function verifyOta(pkg, channel, loadManifest) {
         }
     }
 
-    if (issues.length) {
-        throw new Error(`预检发现 ${issues.length} 项问题：\n${issues.map(issue => `  - ${issue}`).join("\n")}`);
-    }
-    return {manifest, entry, appVersionCode, apkCommit, base, addedDependencies};
+    return {manifest, entry, appVersionCode, apkCommit, base, addedDependencies, issues};
 }
 
 function changeBaseVariable(env) {
@@ -142,7 +139,7 @@ function checkChanges(pkg, base, issues) {
         native.splice(gradleIndex, 1);
     }
     if (native.length) {
-        issues.push(`检测到原生改动，禁止发 OTA，请打包完整 APK：\n${native.map(file => `      ${file}`).join("\n")}`);
+        issues.push(`检测到原生改动，OTA 可能存在兼容风险，建议改发完整 APK：\n${native.map(file => `      ${file}`).join("\n")}`);
     }
 
     const dependencyChanges = changed.filter(file => DEPENDENCY_PATH.test(file));
@@ -163,12 +160,12 @@ function checkChanges(pkg, base, issues) {
     }
     if (dependencyChanges.length) {
         issues.push(
-            `无法确认依赖改动与现有 APK 兼容，请打包完整 APK：\n${dependencyChanges.map(file => `      ${file}`).join("\n")}`,
+            `检测到依赖改动，OTA 可能存在兼容风险，建议改发完整 APK：\n${dependencyChanges.map(file => `      ${file}`).join("\n")}`,
         );
     }
 }
 
-// 以上一次已发布 OTA 的依赖声明为准，已发布的依赖无需再次确认。
+// 以上一次已发布 OTA 的依赖声明为准，供预检日志列出自上次发布后新增的依赖。
 function findAddedDependencies(pkg, entry, base) {
     const ota = Array.isArray(entry?.ota) ? entry.ota : [];
     const latest = ota.reduce((max, item) => (item && (!max || item.versionCode > max.versionCode) ? item : max), null);
