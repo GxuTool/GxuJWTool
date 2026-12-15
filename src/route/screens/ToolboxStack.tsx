@@ -352,6 +352,51 @@ export function ToolboxStack() {
                 )}
                 options={{title: "导出课表"}}
             />
+            <Stack.Screen
+                name="LibraryHome"
+                component={lazy(() =>
+                    import("@/features/library/screens/LibraryHomeScreen.tsx").then(m => ({
+                        default: m.LibraryHomeScreen,
+                    })),
+                )}
+                options={{title: "图书馆", headerRight: () => null}}
+            />
+            <Stack.Screen
+                name="LibrarySearch"
+                component={lazy(() =>
+                    import("@/features/library/screens/LibrarySearchScreen.tsx").then(m => ({
+                        default: m.LibrarySearchScreen,
+                    })),
+                )}
+                options={{title: "馆藏检索", headerRight: () => null}}
+            />
+            <Stack.Screen
+                name="LibraryBookDetail"
+                component={lazy(() =>
+                    import("@/features/library/screens/LibraryBookDetailScreen.tsx").then(m => ({
+                        default: m.LibraryBookDetailScreen,
+                    })),
+                )}
+                options={{title: "书目详情", headerRight: () => null}}
+            />
+            <Stack.Screen
+                name="LibraryRanking"
+                component={lazy(() =>
+                    import("@/features/library/screens/LibraryRankingScreen.tsx").then(m => ({
+                        default: m.LibraryRankingScreen,
+                    })),
+                )}
+                options={{title: "借阅排行榜", headerRight: () => null}}
+            />
+            <Stack.Screen
+                name="LibrarySeats"
+                component={lazy(() =>
+                    import("@/features/library/screens/LibrarySeatsScreen.tsx").then(m => ({
+                        default: m.LibrarySeatsScreen,
+                    })),
+                )}
+                options={{title: "座位查询与预约", headerRight: () => null}}
+            />
         </Stack.Navigator>
     );
 }

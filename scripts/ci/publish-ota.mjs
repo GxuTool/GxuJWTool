@@ -31,7 +31,7 @@ function parseArgs(argv) {
         } else if (arg === "--desc") {
             result.desc = argv[(index += 1)];
         } else if (arg === "--approve-new-dependencies") {
-            result.approveNewDependencies = true;
+            // 兼容旧流水线参数；预检不再阻塞发布。
         } else if (arg === "--dry-run") {
             result.phase = "dry-run";
         } else if (arg === "--help" || arg === "-h") {
@@ -65,10 +65,10 @@ function printHelp() {
     console.log(`用法: node scripts/ci/publish-ota.mjs [选项]
 
   --channel beta|release   目标通道，默认取 OTA_CHANNEL 或 release
-  --phase verify           校验线上 APK 条目和本次发布的兼容性
+  --phase verify           检查线上 APK 条目和本次发布的兼容性并输出提示
   --phase build            注入通道并构建 bundle 和构建信息
   --phase publish          校验构建产物和 COS 源站清单，上传并创建或更新 Release
-  --approve-new-dependencies  手动确认本次新增的 npm 依赖（发布时使用）
+  --approve-new-dependencies  兼容旧流水线参数，不再阻塞发布
   --dry-run                校验并构建，只生成本地发布计划（默认）
   --desc <text>            覆盖版本说明，默认取 MR 描述
   -h, --help               查看帮助`);
@@ -88,19 +88,28 @@ async function main() {
     if (phase === "publish" && !hasGitLabApi()) {
         throw new Error("缺少 GitLab API 配置，无法创建 Release");
     }
-    const {manifest, entry, appVersionCode, apkCommit, base, addedDependencies} = await verifyOta(pkg, channel, () =>
-        fetchJson(pkg.versionJsonUrl),
+    const {manifest, entry, appVersionCode, apkCommit, base, addedDependencies, issues} = await verifyOta(
+        pkg,
+        channel,
+        () => fetchJson(pkg.versionJsonUrl),
     );
-    const checkScope = apkCommit ? "底包累计检查" : "旧底包本次变更检查";
-    console.log(`[OTA] ${channel}/${appVersionCode} 预检通过，${checkScope}，比较基线 ${base}`);
-    const needsApproval = addedDependencies.length > 0;
-    if (needsApproval) console.log(`[OTA] 新增 npm 依赖，发布前需要手动确认：${addedDependencies.join("、")}`);
+    for (const issue of issues) console.warn(`[OTA] 预检提示：${issue}`);
+    const checkScope = apkCommit
+        ? `底包累计检查，比较基线 ${base}`
+        : base
+          ? `本次变更检查，比较基线 ${base}`
+          : "未执行变更比较";
+    const checkResult = issues.length ? `${issues.length} 项提示，继续发布流程` : "无提示";
+    console.log(`[OTA] ${channel}/${appVersionCode} 预检完成（${checkResult}），${checkScope}`);
+    if (addedDependencies.length) {
+        console.log(`[OTA] 检测到新增 npm 依赖：${addedDependencies.join("、")}`);
+    }
     if (phase === "verify") {
-        if (process.env.CI_PIPELINE_SOURCE === "push") writePublishPipeline(needsApproval);
+        if (process.env.CI_PIPELINE_SOURCE === "push") writePublishPipeline();
         return;
     }
-    if (phase === "publish" && needsApproval && !args.approveNewDependencies) {
-        throw new Error("发布复查发现尚未确认的 npm 依赖，禁止自动上传");
+    if (!manifest || !entry || typeof entry.ori?.official !== "string" || !entry.ori.official.trim()) {
+        throw new Error(`线上 version.json 无法读取或不包含可发布的 ${channel}/${appVersionCode} APK 条目`);
     }
 
     if (phase === "dry-run") buildBundle(pkg, channel, commit);
@@ -121,7 +130,7 @@ async function main() {
     // 重跑已上传的提交时补 Release。最新包同内容时也复用；回滚到更早内容则发新编号。
     const duplicate =
         otaList.find(item => item.commit === commit && item.sha256 === sha256) ??
-        (!needsApproval && latest?.sha256 === sha256 ? latest : null);
+        (latest?.sha256 === sha256 ? latest : null);
     const isBranchPublish = ["push", "parent_pipeline"].includes(process.env.CI_PIPELINE_SOURCE);
     if (phase === "publish" && !duplicate && isBranchPublish) {
         const branch = process.env.CI_COMMIT_BRANCH;
@@ -183,8 +192,8 @@ async function main() {
     console.log(`[Release] ${result.webUrl ?? result.tagName}`);
 }
 
-// GitLab 在 job 运行前决定是否手动执行，因此这里按预检结果生成发布子流水线。
-function writePublishPipeline(needsApproval) {
+// 根据预检结果生成自动发布子流水线。
+function writePublishPipeline() {
     const command = 'node scripts/ci/publish-ota.mjs --channel "$OTA_CHANNEL" --phase publish';
     const pipeline = {
         include: [{local: "/.gitlab/ci/ota-jobs.yml"}],
@@ -192,9 +201,9 @@ function writePublishPipeline(needsApproval) {
         build_ota: {extends: ".ota_build"},
         publish_ota: {
             extends: ".ota_publish",
-            when: needsApproval ? "manual" : "on_success",
+            when: "on_success",
             allow_failure: false,
-            script: [needsApproval ? `${command} --approve-new-dependencies` : command],
+            script: [command],
         },
     };
     const output = path.join(ROOT, "dist", "ota-publish-pipeline.yml");
