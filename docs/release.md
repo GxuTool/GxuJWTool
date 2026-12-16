@@ -74,7 +74,7 @@ OTA 发布说明按构建提交和 `OTA_BRANCH` 指定的分支查找已合并�
                     "versionName": "2.2.0-beta-103002",
                     "versionCode": 20200103002,
                     "desc": "...",
-                    "bundleUrl": "https://file.unde.site/GxuToolApp/ota/20200/20200103002-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.index.android.bundle",
+                    "bundleUrl": "https://file.unde.site/GxuToolApp/ota/20200/20200103002.index.android.bundle",
                     "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
                     "commit": "..."
                 }

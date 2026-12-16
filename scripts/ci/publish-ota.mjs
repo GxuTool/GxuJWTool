@@ -131,7 +131,7 @@ async function main() {
     let item = duplicate;
     let uploadKey = null;
     if (!item) {
-        const plan = buildNewPlan(pkg, channel, appVersionCode, otaList, latestOtaVersionCode(manifest), sha256);
+        const plan = buildNewPlan(pkg, channel, appVersionCode, otaList, latestOtaVersionCode(manifest));
         const description =
             args.desc != null
                 ? sanitizeDescription(args.desc)
@@ -335,7 +335,7 @@ function latestOtaVersionCode(manifest) {
     }, latestTag);
 }
 
-function buildNewPlan(pkg, channel, appVersionCode, otaList, latestVersionCode, sha256) {
+function buildNewPlan(pkg, channel, appVersionCode, otaList, latestVersionCode) {
     const dateSeq = todaySeq();
     const usedSequences = otaList
         .map(item => {
@@ -350,7 +350,7 @@ function buildNewPlan(pkg, channel, appVersionCode, otaList, latestVersionCode, 
         throw new Error(`生成的 OTA versionCode 超出安全整数范围: ${versionCode}`);
     }
     const patchSuffix = String(versionCode).slice(String(appVersionCode).length);
-    const key = bundleKey(appVersionCode, versionCode, sha256);
+    const key = bundleKey(appVersionCode, versionCode);
     return {
         key,
         item: {
@@ -361,17 +361,14 @@ function buildNewPlan(pkg, channel, appVersionCode, otaList, latestVersionCode, 
     };
 }
 
-function bundleKey(appVersionCode, versionCode, sha256) {
+function bundleKey(appVersionCode, versionCode) {
     if (!Number.isSafeInteger(appVersionCode) || appVersionCode <= 0) {
         throw new Error(`无法生成 bundle 对象路径：APK 版本号无效 (${appVersionCode})`);
     }
     if (!Number.isSafeInteger(versionCode) || versionCode <= 0) {
         throw new Error(`无法生成 bundle 对象路径：OTA 版本号无效 (${versionCode})`);
     }
-    if (!/^[0-9a-f]{64}$/.test(sha256 ?? "")) {
-        throw new Error("无法生成 bundle 对象路径：SHA-256 格式无效");
-    }
-    return `GxuToolApp/ota/${appVersionCode}/${versionCode}-${sha256}.index.android.bundle`;
+    return `GxuToolApp/ota/${appVersionCode}/${versionCode}.index.android.bundle`;
 }
 
 function todaySeq() {

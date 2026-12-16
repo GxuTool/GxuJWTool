@@ -27,7 +27,7 @@ node scripts/ci/publish-ota.mjs --channel beta --phase publish
 
 - 调用方负责检出源码并拉取完整 Git 历史和标签。构建和分发使用同一次检出的提交、同一通道和对应产物。
 - 两个通道共用 `version.json`，调用方需将分发串行执行。
-- 新发布的 bundle 使用包含完整 SHA-256 的对象路径 `GxuToolApp/ota/<APK versionCode>/<OTA versionCode>-<sha256>.index.android.bundle`，上传、公开校验和清单写入同一个地址，失败后同版本号重试不会复用旧内容的 `immutable` 缓存。复用已有条目时继续使用并校验原 `bundleUrl`。
+- 新发布的 bundle 使用对象路径 `GxuToolApp/ota/<APK versionCode>/<OTA versionCode>.index.android.bundle`，上传、公开校验和清单写入同一个地址。复用已有条目时继续使用并校验原 `bundleUrl`。
 - 发布和复用已有条目时，均从 `bundleUrl` 原地址检查 HTTP 200、非空、字节数和 SHA-256。下载校验失败会在有限重试后退出，阻止更新清单和 Release。
 - OTA 编号取日期候选号、公开清单中的最大 OTA 编号加一、本地两个通道的最大 OTA 标签编号加一这三者的最大值。
 - APK 条目、版本和发布说明约定见 [发布流程与发布说明](./release.md)。
