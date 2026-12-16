@@ -11,7 +11,7 @@
 
 ## OTA 发布
 
-1. 由外部 OTA Job 检出目标分支，选择 `beta` 或 `release`。
+1. 由外部 OTA Job 检出目标分支，选择 `beta` 或 `release`。通道与分支固定对应：`beta → beta`、`release → main`；提供 `OTA_BRANCH` 时脚本会校验，不匹配直接退出。
 2. 保持 `PUBLISH` 未勾选，先构建并检查归档的 bundle 和 `build.json`。
 3. 确认后勾选 `PUBLISH` 运行。脚本在分发阶段预检并校验产物，上传 bundle 和 `version.json`，然后创建或更新 GitLab Release。
 4. 客户端下载后计算一次 SHA-256 并校验，写入 bundle、完整性文件和四段标记。后续原生冷启动只校验完整性文件格式和精确字节数，已安装版本复用时再核对清单提供的期望摘要，均不再重复计算整文件 SHA-256。
@@ -33,6 +33,7 @@
 - 说明：复用本次 OTA 的发布说明，并附通道、App/OTA 版本、commit。
 - 附件以链接形式提供 OTA bundle、`version.json` 和对应 APK，文件仍由 COS 托管，不占 GitLab 仓库空间。
 - 重跑同一 OTA 只更新 Release 说明；已有 tag 不移动。要修订已发布内容，必须发新的 OTA `versionCode`。
+- 新发布的 bundle 对象路径包含 OTA versionCode 与完整 SHA-256，避免发布失败后同版本号重试覆盖带 `immutable` 缓存的旧对象；历史条目保留原 `bundleUrl` 并继续按原地址复用和校验。
 
 ## APK 发布（规划）
 
@@ -73,8 +74,8 @@ OTA 发布说明按构建提交和 `OTA_BRANCH` 指定的分支查找已合并�
                     "versionName": "2.2.0-beta-103002",
                     "versionCode": 20200103002,
                     "desc": "...",
-                    "bundleUrl": "https://file.unde.site/GxuToolApp/ota/20200/20200103002.index.android.bundle",
-                    "sha256": "...",
+                    "bundleUrl": "https://file.unde.site/GxuToolApp/ota/20200/20200103002-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.index.android.bundle",
+                    "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
                     "commit": "..."
                 }
             ]

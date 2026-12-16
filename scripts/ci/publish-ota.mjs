@@ -14,6 +14,10 @@ const MANIFEST_KEY = "GxuToolApp/version.json";
 const BUILD_DIR = path.join(ROOT, "dist", "ota");
 const BUNDLE_PATH = path.join(BUILD_DIR, "index.android.bundle");
 const BUILD_INFO_PATH = path.join(BUILD_DIR, "build.json");
+const OTA_BRANCH_BY_CHANNEL = {
+    beta: "beta",
+    release: "main",
+};
 
 main().catch(error => {
     console.error(`[OTA] 失败: ${error.message}`);
@@ -69,6 +73,7 @@ async function main() {
     const args = parseArgs(process.argv.slice(2));
     const {channel, phase} = args;
     const branch = process.env.OTA_BRANCH?.trim();
+    validateBranchMapping(channel, branch);
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
     const commit = git(["rev-parse", "HEAD"]).trim();
 
@@ -124,14 +129,16 @@ async function main() {
         otaList.find(item => item.commit === commit && item.sha256 === sha256) ??
         (latest?.sha256 === sha256 ? latest : null);
     let item = duplicate;
+    let uploadKey = null;
     if (!item) {
-        const plan = buildNewPlan(pkg, channel, appVersionCode, otaList, latestOtaVersionCode(manifest));
+        const plan = buildNewPlan(pkg, channel, appVersionCode, otaList, latestOtaVersionCode(manifest), sha256);
         const description =
             args.desc != null
                 ? sanitizeDescription(args.desc)
                 : sanitizeDescription(await fetchMergeRequestDescription(commit, branch)) ||
                   sanitizeDescription(git(["log", "-1", "--format=%B", commit]));
-        item = {...plan, desc: description || `OTA ${plan.versionName}`, sha256, commit};
+        item = {...plan.item, desc: description || `OTA ${plan.item.versionName}`, sha256, commit};
+        uploadKey = plan.key;
         entry.ota = [...otaList, item].sort((left, right) => right.versionCode - left.versionCode);
     }
 
@@ -151,8 +158,9 @@ async function main() {
             console.log(`[OTA] ${branch} 头部为 ${remote.commit.id}，跳过过期构建 ${commit}`);
             return;
         }
+        if (!uploadKey) throw new Error("缺少待上传 bundle 对象路径");
         await putObject({
-            key: bundleKey(appVersionCode, item.versionCode),
+            key: uploadKey,
             body: bundle,
             contentType: "application/octet-stream",
             cacheControl: "public, max-age=31536000, immutable",
@@ -184,6 +192,16 @@ async function main() {
 
 function hashBundle(bundle) {
     return crypto.createHash("sha256").update(bundle).digest("hex");
+}
+
+function validateBranchMapping(channel, branch) {
+    if (!branch) return;
+    const expectedBranch = OTA_BRANCH_BY_CHANNEL[channel];
+    if (branch !== expectedBranch) {
+        throw new Error(
+            `OTA 通道与分支不匹配：OTA_CHANNEL=${channel} 只允许 OTA_BRANCH=${expectedBranch}，实际 OTA_BRANCH=${branch}`,
+        );
+    }
 }
 
 /**
@@ -317,7 +335,7 @@ function latestOtaVersionCode(manifest) {
     }, latestTag);
 }
 
-function buildNewPlan(pkg, channel, appVersionCode, otaList, latestVersionCode) {
+function buildNewPlan(pkg, channel, appVersionCode, otaList, latestVersionCode, sha256) {
     const dateSeq = todaySeq();
     const usedSequences = otaList
         .map(item => {
@@ -332,15 +350,28 @@ function buildNewPlan(pkg, channel, appVersionCode, otaList, latestVersionCode) 
         throw new Error(`生成的 OTA versionCode 超出安全整数范围: ${versionCode}`);
     }
     const patchSuffix = String(versionCode).slice(String(appVersionCode).length);
+    const key = bundleKey(appVersionCode, versionCode, sha256);
     return {
-        versionName: `${pkg.version}${channel === "beta" ? "-beta" : ""}-${patchSuffix}`,
-        versionCode,
-        bundleUrl: new URL(`/${bundleKey(appVersionCode, versionCode)}`, pkg.versionJsonUrl).toString(),
+        key,
+        item: {
+            versionName: `${pkg.version}${channel === "beta" ? "-beta" : ""}-${patchSuffix}`,
+            versionCode,
+            bundleUrl: new URL(`/${key}`, pkg.versionJsonUrl).toString(),
+        },
     };
 }
 
-function bundleKey(appVersionCode, versionCode) {
-    return `GxuToolApp/ota/${appVersionCode}/${versionCode}.index.android.bundle`;
+function bundleKey(appVersionCode, versionCode, sha256) {
+    if (!Number.isSafeInteger(appVersionCode) || appVersionCode <= 0) {
+        throw new Error(`无法生成 bundle 对象路径：APK 版本号无效 (${appVersionCode})`);
+    }
+    if (!Number.isSafeInteger(versionCode) || versionCode <= 0) {
+        throw new Error(`无法生成 bundle 对象路径：OTA 版本号无效 (${versionCode})`);
+    }
+    if (!/^[0-9a-f]{64}$/.test(sha256 ?? "")) {
+        throw new Error("无法生成 bundle 对象路径：SHA-256 格式无效");
+    }
+    return `GxuToolApp/ota/${appVersionCode}/${versionCode}-${sha256}.index.android.bundle`;
 }
 
 function todaySeq() {
