@@ -1,7 +1,6 @@
 import {execFileSync} from "node:child_process";
 import {createHash} from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import {ROOT} from "./ota-preflight.mjs";
 
@@ -40,30 +39,13 @@ function prepareDependencies() {
         return;
     }
 
-    const registryHost = "gitlab.unde.site";
-    const token = process.env.GITLAB_NPM_TOKEN;
-    if (!token) throw new Error("依赖缓存未命中，需要能读取项目 86 npm 仓库的 GITLAB_NPM_TOKEN");
     if (fs.existsSync(stamp)) fs.unlinkSync(stamp);
 
-    const authDir = fs.mkdtempSync(path.join(os.tmpdir(), "gxu-ota-npm-"));
-    const npmrc = path.join(authDir, "npmrc");
-    try {
-        fs.writeFileSync(npmrc, `//${registryHost}/api/v4/projects/86/packages/npm/:_authToken=${token}\n`, {
-            mode: 0o600,
-        });
-        execFileSync(
-            "corepack",
-            [`pnpm@${pnpmVersion}`, "install", "--frozen-lockfile", "--prefer-offline", "--store-dir", store],
-            {
-                cwd: ROOT,
-                env: {...process.env, NPM_CONFIG_USERCONFIG: npmrc},
-                stdio: "inherit",
-            },
-        );
-        if (!complete()) throw new Error("pnpm install 完成，但 node_modules 不完整");
-        fs.writeFileSync(stamp, fingerprint);
-    } finally {
-        if (fs.existsSync(npmrc)) fs.unlinkSync(npmrc);
-        fs.rmdirSync(authDir);
-    }
+    execFileSync(
+        "corepack",
+        [`pnpm@${pnpmVersion}`, "install", "--frozen-lockfile", "--prefer-offline", "--store-dir", store],
+        {cwd: ROOT, stdio: "inherit"},
+    );
+    if (!complete()) throw new Error("pnpm install 完成，但 node_modules 不完整");
+    fs.writeFileSync(stamp, fingerprint);
 }

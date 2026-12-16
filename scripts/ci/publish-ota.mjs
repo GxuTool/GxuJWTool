@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {execFileSync} from "node:child_process";
+import {setTimeout as wait} from "node:timers/promises";
 import {putObject} from "./cos.mjs";
 import {gitLabRequest, hasGitLabApi} from "./gitlab.mjs";
 import {createOrUpdateOtaRelease} from "./gitlab-release.mjs";
@@ -57,7 +58,7 @@ function printHelp() {
   --channel beta|release   目标通道，默认取 OTA_CHANNEL 或 release
   --phase verify           检查线上 APK 条目和本次发布的兼容性并输出提示
   --phase build            注入通道并构建 bundle 和构建信息
-  --phase publish          校验构建产物、公开清单及 OTA_BRANCH 的远端提交，上传并创建或更新 Release
+  --phase publish          校验构建产物、公开清单及 OTA_BRANCH 的远端提交，上传并验证下载后更新清单及 Release
   --approve-new-dependencies  兼容旧 CLI 参数，不再阻塞发布
   --dry-run                校验并构建，只生成本地发布计划（默认）
   --desc <text>            覆盖版本说明，默认取 MR 描述或 HEAD 提交说明
@@ -104,6 +105,7 @@ async function main() {
 
     if (phase === "dry-run") buildBundle(pkg, channel, commit);
     const bundle = fs.readFileSync(BUNDLE_PATH);
+    if (!bundle.length) throw new Error("构建产物 bundle 为空");
     const sha256 = hashBundle(bundle);
     const buildInfo = JSON.parse(fs.readFileSync(BUILD_INFO_PATH, "utf8"));
     if (
@@ -155,6 +157,10 @@ async function main() {
             contentType: "application/octet-stream",
             cacheControl: "public, max-age=31536000, immutable",
         });
+    }
+
+    await verifyBundleDownload(item.bundleUrl, bundle.length, sha256);
+    if (!duplicate) {
         await putObject({
             key: MANIFEST_KEY,
             body: Buffer.from(manifestJson, "utf8"),
@@ -178,6 +184,43 @@ async function main() {
 
 function hashBundle(bundle) {
     return crypto.createHash("sha256").update(bundle).digest("hex");
+}
+
+/**
+ * 从清单中的原始下载地址校验公开 bundle，给 CDN 有限的同步时间。
+ * @param bundleUrl 清单条目的公开下载地址
+ * @param expectedSize 本地产物字节数
+ * @param expectedSha256 本地产物 SHA-256
+ * @returns 校验通过时结束，重试耗尽时抛错
+ */
+async function verifyBundleDownload(bundleUrl, expectedSize, expectedSha256) {
+    const delays = [0, 1_000, 2_000, 4_000];
+    let lastError;
+    for (const delay of delays) {
+        if (delay) await wait(delay);
+        try {
+            const response = await fetch(bundleUrl, {
+                method: "GET",
+                redirect: "manual",
+                headers: {"Cache-Control": "no-cache"},
+                signal: AbortSignal.timeout(20_000),
+            });
+            if (response.status !== 200) {
+                await response.body?.cancel();
+                throw new Error(`HTTP ${response.status}`);
+            }
+            const downloaded = Buffer.from(await response.arrayBuffer());
+            if (!downloaded.length) throw new Error("下载内容为空");
+            if (downloaded.length !== expectedSize) {
+                throw new Error(`下载内容大小为 ${downloaded.length} 字节，预期 ${expectedSize} 字节`);
+            }
+            if (hashBundle(downloaded) !== expectedSha256) throw new Error("下载内容 SHA-256 与本地产物不匹配");
+            return;
+        } catch (error) {
+            lastError = error;
+        }
+    }
+    throw new Error(`公开 bundle 下载校验失败（尝试 ${delays.length} 次）：${lastError.message}`, {cause: lastError});
 }
 
 async function fetchJson(url) {

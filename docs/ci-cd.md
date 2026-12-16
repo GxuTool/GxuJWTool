@@ -2,7 +2,7 @@
 
 ## 命令
 
-在仓库根目录使用 Node.js 22、Git 和 Corepack 执行。依赖脚本默认使用 pnpm 10.33.0。
+在仓库根目录使用 Node.js 22、Git 和 Corepack 执行。依赖脚本默认使用 pnpm 10.33.0，锁定的 `gxu-tool-adapters` 包可匿名下载。
 
 ```sh
 node scripts/ci/prepare-ota-deps.mjs
@@ -11,13 +11,12 @@ node scripts/ci/publish-ota.mjs --channel beta --phase build
 node scripts/ci/publish-ota.mjs --channel beta --phase publish
 ```
 
-`verify` 检查底包并输出兼容性提示。`build` 生成 `dist/ota/index.android.bundle` 和 `dist/ota/build.json`。`publish` 校验同一提交和通道的产物，上传 COS 并创建或更新 GitLab Release。已安装依赖时，可用 `pnpm build-ota --channel beta` 生成本地发布计划。
+`verify` 检查底包并输出兼容性提示。`build` 生成 `dist/ota/index.android.bundle` 和 `dist/ota/build.json`。`publish` 校验同一提交和通道的产物，上传 COS，确认公开地址可下载后再写清单和 GitLab Release。已安装依赖时，可用 `pnpm build-ota --channel beta` 生成本地发布计划。
 
 ## 环境变量与权限
 
 | 环境变量 | 用途 |
 | --- | --- |
-| `GITLAB_NPM_TOKEN` | 依赖缓存未命中时需要。用于读取 GitLab 项目 86 的 npm 仓库。PAT 需有 `read_api`，Deploy Token 需有 `read_package_registry`。 |
 | `OTA_CHANNEL` | `beta` 或 `release`，默认 `release`。`--channel` 可覆盖。 |
 | `OTA_BRANCH` | 发布必填。填检出的分支短名，脚本会把本地 `HEAD` 与该分支的远端头部比较。 |
 | `OTA_BASE_SHA` | 可选。APK 无可用 `apkCommit` 时，用作兼容性检查的比较基线。 |
@@ -28,5 +27,6 @@ node scripts/ci/publish-ota.mjs --channel beta --phase publish
 
 - 调用方负责检出源码并拉取完整 Git 历史和标签。构建和分发使用同一次检出的提交、同一通道和对应产物。
 - 两个通道共用 `version.json`，调用方需将分发串行执行。
+- 发布和复用已有条目时，均从 `bundleUrl` 原地址检查 HTTP 200、非空、字节数和 SHA-256。下载校验失败会在有限重试后退出，阻止更新清单和 Release。
 - OTA 编号取日期候选号、公开清单中的最大 OTA 编号加一、本地两个通道的最大 OTA 标签编号加一这三者的最大值。
 - APK 条目、版本和发布说明约定见 [发布流程与发布说明](./release.md)。
