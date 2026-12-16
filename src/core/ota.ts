@@ -165,7 +165,7 @@ async function downloadAndApplyOTA(ota: DownloadableOta, checkInstalled: boolean
         await recoverOtaSwitch();
         if (
             checkInstalled &&
-            (await isInstalledBundleValid(bundlePath, integrityPath, temporaryDir, ota.sha256, tagContent))
+            (await isInstalledBundleValid(bundlePath, integrityPath, ota.sha256, tagContent))
         ) {
             return;
         }
@@ -195,11 +195,10 @@ async function downloadAndApplyOTA(ota: DownloadableOta, checkInstalled: boolean
     }
 }
 
-/** 作用：同编号时核对四段标记、完整性文件及本地 bundle，缺失或损坏则允许重下。 */
+/** 作用：同编号时核对四段标记、完整性文件及本地 bundle 精确大小，不重复计算整文件 SHA-256。 */
 async function isInstalledBundleValid(
     bundlePath: string,
     integrityPath: string,
-    temporaryDir: string,
     expectedHash: string | undefined,
     tagContent: string,
 ): Promise<boolean> {
@@ -207,8 +206,9 @@ async function isInstalledBundleValid(
         if (!(await fs.exists(OTA_TAG)) || (await fs.readFile(OTA_TAG, "utf8")).trim() !== tagContent) return false;
         const integrity = parseIntegrity(await fs.readFile(integrityPath, "utf8"));
         if (!integrity) return false;
-        const verified = await verifyBundle(bundlePath, temporaryDir, expectedHash);
-        return integrity.sha256 === verified.sha256 && integrity.size === verified.size;
+        if (expectedHash !== undefined && integrity.sha256 !== expectedHash.toLowerCase()) return false;
+        const file = await fs.stat(bundlePath);
+        return file.type === "file" && Number.isSafeInteger(file.size) && file.size > 0 && file.size === integrity.size;
     } catch {
         return false;
     }
@@ -230,7 +230,7 @@ function parseIntegrity(content: string): BundleIntegrity | null {
     return {sha256, size};
 }
 
-/** 作用：验证暂存文件并返回期望 SHA-256 与精确字节数。历史清单无摘要时检查 Metro 文件头。 */
+/** 作用：验证下载的暂存文件并计算 SHA-256，返回期望摘要与精确字节数；历史清单无摘要时检查 Metro 文件头。 */
 async function verifyBundle(path: string, temporaryDir: string, expectedHash?: string): Promise<BundleIntegrity> {
     const file = await fs.stat(path);
     if (file.type !== "file" || !Number.isSafeInteger(file.size) || file.size <= 0) {
