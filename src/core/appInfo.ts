@@ -61,6 +61,10 @@ export const apkVersionName: string = deviceVersionName || PackageJSON.version;
 /** 作用：已安装 APK 的真实 versionCode；原生不可用时回退到 package.json.versionCode */
 export const apkVersionCode: number = deviceVersionCode || PackageJSON.versionCode;
 
+/** 作用：确认原生提供了两个 OTA 状态字段，供清理逻辑区分旧 APK 和失效标记。 */
+export const hasNativeOtaState =
+    typeof nativeAppInfo?.runningOtaCode === "number" && typeof nativeAppInfo?.pendingOtaCode === "number";
+
 /** 作用：本次启动实际加载的 OTA code，0 表示运行的是 APK 内置 bundle */
 export const runningOtaCode: number = nativeAppInfo?.runningOtaCode ?? 0;
 
