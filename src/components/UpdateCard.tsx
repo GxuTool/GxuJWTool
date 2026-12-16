@@ -25,6 +25,7 @@ export interface OtaItem {
     versionCode: number;
     desc: string;
     bundleUrl: string;
+    sha256?: string;
 }
 
 export interface Version {

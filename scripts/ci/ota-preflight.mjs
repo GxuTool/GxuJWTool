@@ -30,7 +30,7 @@ export function git(args) {
     });
 }
 
-// 有底包记录时检查累计差异，旧底包使用 GitLab 提供的本次变更基线。
+// 有可读的底包记录时检查累计差异，其余情况使用 OTA_BASE_SHA 提供的本次变更基线。
 export async function verifyOta(pkg, channel, loadManifest) {
     const issues = [];
     const appVersionCode = pkg.versionCode;
@@ -38,11 +38,12 @@ export async function verifyOta(pkg, channel, loadManifest) {
         issues.push("package.json 的 versionCode 必须是正整数");
     }
     if (!/^\d+\.\d+\.\d+$/.test(pkg.version)) {
-        issues.push("package.json 的 version 必须形如 2.2.0，通道由 CI 注入");
+        issues.push("package.json 的 version 必须形如 2.2.0，通道由构建脚本注入");
     }
 
     let manifest;
     let entry;
+    let otaListIssue;
     try {
         manifest = await loadManifest();
         const entries = Array.isArray(manifest?.[channel]) ? manifest[channel] : [];
@@ -57,7 +58,8 @@ export async function verifyOta(pkg, channel, loadManifest) {
                 entry.ota != null &&
                 (!Array.isArray(entry.ota) || entry.ota.some(item => !Number.isSafeInteger(item?.versionCode)))
             ) {
-                issues.push(`${channel}/${appVersionCode} 的 OTA 列表包含无效的版本编号，请核对线上 version.json`);
+                otaListIssue = `${channel}/${appVersionCode} 的 OTA 列表格式或版本编号无效，请核对线上 version.json`;
+                issues.push(otaListIssue);
             }
         }
     } catch (error) {
@@ -70,11 +72,10 @@ export async function verifyOta(pkg, channel, loadManifest) {
     if (hasRecordedCommit && !apkCommit) {
         issues.push(`${channel}/${appVersionCode} 已登记的 apkCommit 无效或无法读取，请核对该记录`);
     }
-    const baseVariable = changeBaseVariable(process.env);
-    const base = apkCommit || (baseVariable ? resolveCommit(process.env[baseVariable]) : null);
+    const base = apkCommit ?? resolveCommit(process.env.OTA_BASE_SHA?.trim());
     if (entry && !hasRecordedCommit && !base) {
         issues.push(
-            `${channel}/${appVersionCode} 是旧底包，无法读取本次变更的比较基线（${baseVariable ?? "需要 MR 或 push 流水线"}）`,
+            `${channel}/${appVersionCode} 是旧底包，无法读取本次变更的比较基线（OTA_BASE_SHA）`,
         );
     }
     if (base) checkChanges(pkg, base, issues);
@@ -87,18 +88,7 @@ export async function verifyOta(pkg, channel, loadManifest) {
         }
     }
 
-    return {manifest, entry, appVersionCode, apkCommit, base, addedDependencies, issues};
-}
-
-function changeBaseVariable(env) {
-    if (env.CI_PIPELINE_SOURCE === "merge_request_event") {
-        return env.CI_MERGE_REQUEST_TARGET_BRANCH_SHA
-            ? "CI_MERGE_REQUEST_TARGET_BRANCH_SHA"
-            : "CI_MERGE_REQUEST_DIFF_BASE_SHA";
-    }
-    if (env.CI_PIPELINE_SOURCE === "push") return "CI_COMMIT_BEFORE_SHA";
-    if (env.CI_PIPELINE_SOURCE === "parent_pipeline") return "OTA_PUSH_BEFORE_SHA";
-    return null;
+    return {manifest, entry, appVersionCode, apkCommit, base, addedDependencies, issues, otaListIssue};
 }
 
 function resolveCommit(value) {
