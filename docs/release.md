@@ -14,7 +14,7 @@
 1. 由外部 OTA Job 检出目标分支，选择 `beta` 或 `release`。
 2. 保持 `PUBLISH` 未勾选，先构建并检查归档的 bundle 和 `build.json`。
 3. 确认后勾选 `PUBLISH` 运行。脚本在分发阶段预检并校验产物，上传 bundle 和 `version.json`，然后创建或更新 GitLab Release。
-4. 客户端下次启动检查并下载，再下次启动加载。
+4. 客户端检查并下载校验，写入 bundle、完整性文件和四段标记后，下次启动由原生层再次校验并加载。
 
 命令、环境变量和编号规则见 [OTA 脚本用法](./ci-cd.md)。
 
@@ -86,19 +86,20 @@ OTA 发布说明按构建提交和 `OTA_BRANCH` 指定的分支查找已合并�
 
 - 通道数组按 `versionCode` 降序；客户端用 `find(v => v.versionCode > 当前)` 取第一条。
 - `ota` 数组也按 `versionCode` 降序。
-- `sha256` / `commit` 客户端会忽略，用于发布追踪和幂等。
+- `sha256` 用于发布端下载校验、客户端下载校验及原生启动校验；`commit` 客户端不读取，用于发布追踪和幂等。
 
 ## 回滚
 
 - 客户端一旦下载并写入 OTA 标记，删除 `version.json` 条目不会自动回滚。
 - 回滚方式：基于上一个版本代码重新打一个更高 `versionCode` 的 OTA，发到同一通道；客户端会覆盖。
-- 当前原生层没有崩溃回退逻辑，如果 OTA bundle 启动崩溃，用户可能一直卡住。发布前务必在真机测试包上验证。
+- 原生层启动时会校验 OTA 标记与 bundle 完整性，文件缺失、大小不符或 SHA-256 不匹配会删除 `ota_version` 并回退到 APK 内置 bundle。应用运行期间的 JS 崩溃仍没有热回退，发布前务必在真机测试包上验证。
 
 ## 渠道修正
 
 - 客户端会记录已应用 OTA 的渠道；若记录渠道与 APK 渠道不一致（例如 release 包装了 beta OTA），启动时会直接下载目标渠道的最新 OTA 覆盖，允许 `versionCode` 比当前 OTA 低。
-- 原生层加载 OTA 时会再次校验 `ota_version` 里的渠道，不匹配则丢弃该 OTA，回退到 APK 内置代码。
-- `ota_version` 内容为 `otaVersionCode|appVersionCode|channel|versionName`；格式不符（含旧的两段格式）、渠道不符或 bundle 丢失都会删除标记。
+- 原生层加载 OTA 时会再次校验 `ota_version` 里的渠道，并校验同目录完整性文件的精确字节数和 SHA-256，不匹配则删除标记并回退到 APK 内置代码。
+- `ota_version` 保持四段格式 `otaVersionCode|appVersionCode|channel|versionName`。同编号目录还包含 `index.android.bundle.integrity`，内容为 ASCII 单行 `v1|<sha256>|<size>`，由客户端在 bundle 校验通过后生成并随 bundle 一起提交；`ota_version` 是最后生效的开关。
+- 新原生层要求四段标记对应的完整性文件有效。旧原生层会忽略该伴随文件，仍可加载新客户端写出的四段标记，但需要安装包含新原生代码的整包后才具备启动校验能力。缺少完整性文件的旧 OTA 在新原生层首次启动时会回退内置 bundle，随后由客户端重新下载。
 - 设置页「代码版本」显示原生实际加载的 OTA（内置时显示「内置」），已下载待重启的版本会单独提示。
 - 渠道判断依赖 APK 内的 `react-native-device-info`；没有该模块的旧 APK 无法自我修正，需要安装新整包。
 

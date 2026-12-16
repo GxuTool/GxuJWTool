@@ -16,7 +16,11 @@ const OTA_TAG = `${fs.dirs.DocumentDir}/ota_version`;
 const OTA_BACKUP_DIR = `${OTA_ROOT}/.backup`;
 const OTA_TAG_BACKUP = `${OTA_BACKUP_DIR}/ota_version`;
 const BUNDLE_NAME = "index.android.bundle";
+const INTEGRITY_NAME = "index.android.bundle.integrity";
+const INTEGRITY_VERSION = "v1";
 const LEGACY_HEADER_SIZE = 128;
+const SHA256_HEX = /^[a-f0-9]{64}$/;
+const POSITIVE_INTEGER = /^[1-9]\d*$/;
 const HTTP_BUNDLE_URL = /^https?:\/\/(?:[a-z\d](?:[a-z\d.-]*[a-z\d])?\.?|\[[a-f\d:.]+\])(?::\d{1,5})?(?:[/?#][^\\\s]*)?$/i;
 
 const versionSchema = z.object({versionCode: z.literal(apkVersionCode), ota: z.unknown().optional()});
@@ -27,6 +31,7 @@ const otaSchema = z.object({
     sha256: z.string().length(64).regex(/^[a-f0-9]+$/i).optional(),
 });
 type DownloadableOta = z.infer<typeof otaSchema>;
+type BundleIntegrity = {sha256: string; size: number};
 
 let staleOtaCleanup: Promise<void> | undefined;
 let otaCheck: Promise<void> | undefined;
@@ -79,17 +84,18 @@ function isChannelMismatch(): boolean {
 }
 
 async function clearAllOTA(): Promise<void> {
-    try {
-        for (const path of [OTA_TAG, OTA_ROOT]) {
+    for (const key of [OTA_VERSION_KEY, OTA_APP_VERSION_KEY, OTA_CHANNEL_KEY, OTA_NAME_KEY]) {
+        try {
+            mmkv.remove(key);
+        } catch {}
+    }
+    for (const path of [OTA_TAG, OTA_ROOT]) {
+        try {
             if (await fs.exists(path)) {
                 await fs.unlink(path);
             }
-        }
-        mmkv.remove(OTA_VERSION_KEY);
-        mmkv.remove(OTA_APP_VERSION_KEY);
-        mmkv.remove(OTA_CHANNEL_KEY);
-        mmkv.remove(OTA_NAME_KEY);
-    } catch {}
+        } catch {}
+    }
 }
 
 /** 作用：检查并下载当前通道的 OTA，重叠调用共用同一个任务。 */
@@ -149,13 +155,20 @@ async function checkForOTA(): Promise<void> {
 async function downloadAndApplyOTA(ota: DownloadableOta, checkInstalled: boolean): Promise<void> {
     const temporaryDir = `${OTA_ROOT}/.download-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const downloadPath = `${temporaryDir}/${BUNDLE_NAME}`;
+    const downloadIntegrityPath = `${temporaryDir}/${INTEGRITY_NAME}`;
     const bundleDir = `${OTA_ROOT}/${ota.versionCode}`;
     const bundlePath = `${bundleDir}/${BUNDLE_NAME}`;
+    const integrityPath = `${bundleDir}/${INTEGRITY_NAME}`;
     const tagContent = `${ota.versionCode}|${apkVersionCode}|${otaChannel}|${ota.versionName}`;
     await fs.mkdir(temporaryDir);
     try {
         await recoverOtaSwitch();
-        if (checkInstalled && (await isInstalledBundleValid(bundlePath, temporaryDir, ota.sha256, tagContent))) return;
+        if (
+            checkInstalled &&
+            (await isInstalledBundleValid(bundlePath, integrityPath, temporaryDir, ota.sha256, tagContent))
+        ) {
+            return;
+        }
 
         console.log(`[OTA] 开始下载: ${ota.bundleUrl}`);
         const res = await ReactNativeBlobUtil.config({
@@ -163,13 +176,10 @@ async function downloadAndApplyOTA(ota: DownloadableOta, checkInstalled: boolean
             path: downloadPath,
         }).fetch("GET", ota.bundleUrl);
         if (res.respInfo.status !== 200) throw new Error(`OTA 下载返回 HTTP ${res.respInfo.status}`);
-        const digest = await verifyBundle(downloadPath, temporaryDir, ota.sha256);
-
-        const existing = (await fs.exists(bundlePath)) ? await fs.stat(bundlePath) : undefined;
-        const existingHash =
-            existing?.type === "file" && existing.size > 0 ? await fs.hash(bundlePath, "sha256") : undefined;
+        const integrity = await verifyBundle(downloadPath, temporaryDir, ota.sha256);
+        await fs.writeFile(downloadIntegrityPath, formatIntegrity(integrity), "utf8");
         if (!(await fs.exists(bundleDir))) await fs.mkdir(bundleDir);
-        await switchOtaBundle(temporaryDir, ota.versionCode, tagContent, existingHash?.toLowerCase() !== digest);
+        await switchOtaBundle(temporaryDir, ota.versionCode, tagContent);
 
         mmkv.set(OTA_APP_VERSION_KEY, apkVersionCode);
         mmkv.set(OTA_CHANNEL_KEY, otaChannel);
@@ -185,26 +195,47 @@ async function downloadAndApplyOTA(ota: DownloadableOta, checkInstalled: boolean
     }
 }
 
-/** 作用：同编号时核对四段标记及本地文件，损坏或遗失则允许重下。 */
+/** 作用：同编号时核对四段标记、完整性文件及本地 bundle，缺失或损坏则允许重下。 */
 async function isInstalledBundleValid(
     bundlePath: string,
+    integrityPath: string,
     temporaryDir: string,
     expectedHash: string | undefined,
     tagContent: string,
 ): Promise<boolean> {
     try {
         if (!(await fs.exists(OTA_TAG)) || (await fs.readFile(OTA_TAG, "utf8")).trim() !== tagContent) return false;
-        await verifyBundle(bundlePath, temporaryDir, expectedHash);
-        return true;
+        const integrity = parseIntegrity(await fs.readFile(integrityPath, "utf8"));
+        if (!integrity) return false;
+        const verified = await verifyBundle(bundlePath, temporaryDir, expectedHash);
+        return integrity.sha256 === verified.sha256 && integrity.size === verified.size;
     } catch {
         return false;
     }
 }
 
-/** 作用：验证暂存文件并返回 SHA-256。历史清单无摘要时检查已知的 Metro 文件头。 */
-async function verifyBundle(path: string, temporaryDir: string, expectedHash?: string): Promise<string> {
+/** 作用：按统一协议格式化 bundle 完整性文件，内容为 ASCII 单行且不附加换行。 */
+function formatIntegrity(integrity: BundleIntegrity): string {
+    return `${INTEGRITY_VERSION}|${integrity.sha256}|${integrity.size}`;
+}
+
+/** 作用：严格解析 bundle 完整性文件，格式或摘要无效时返回 null。 */
+function parseIntegrity(content: string): BundleIntegrity | null {
+    const parts = content.split("|");
+    if (parts.length !== 3) return null;
+    const [version, sha256, sizeText] = parts;
+    if (version !== INTEGRITY_VERSION || !SHA256_HEX.test(sha256) || !POSITIVE_INTEGER.test(sizeText)) return null;
+    const size = Number(sizeText);
+    if (!Number.isSafeInteger(size)) return null;
+    return {sha256, size};
+}
+
+/** 作用：验证暂存文件并返回期望 SHA-256 与精确字节数。历史清单无摘要时检查 Metro 文件头。 */
+async function verifyBundle(path: string, temporaryDir: string, expectedHash?: string): Promise<BundleIntegrity> {
     const file = await fs.stat(path);
-    if (file.type !== "file" || !(file.size > 0)) throw new Error("OTA bundle 缺失或为空");
+    if (file.type !== "file" || !Number.isSafeInteger(file.size) || file.size <= 0) {
+        throw new Error("OTA bundle 缺失或为空");
+    }
 
     if (expectedHash === undefined) {
         const headerPath = `${temporaryDir}/header`;
@@ -217,7 +248,7 @@ async function verifyBundle(path: string, temporaryDir: string, expectedHash?: s
 
     const hash = (await fs.hash(path, "sha256")).toLowerCase();
     if (expectedHash !== undefined && hash !== expectedHash.toLowerCase()) throw new Error("OTA bundle SHA-256 不匹配");
-    return hash;
+    return {sha256: hash, size: file.size};
 }
 
 /** 作用：移动到空闲路径。Android 成功时可能不返回值，显式 false 仍按失败处理。 */
@@ -230,11 +261,19 @@ async function recoverOtaSwitch(): Promise<boolean> {
     if (!(await fs.exists(OTA_BACKUP_DIR))) return false;
     let restoredTag = false;
     if (!(await fs.exists(OTA_TAG))) {
-        const backupCode = (await fs.ls(OTA_BACKUP_DIR)).find(entry => /^\d+$/.test(entry));
-        if (backupCode) {
-            const bundlePath = `${OTA_ROOT}/${backupCode}/${BUNDLE_NAME}`;
+        const backupEntries = await fs.ls(OTA_BACKUP_DIR);
+        const backupBundleName = backupEntries.find(entry => /^\d+$/.test(entry));
+        const backupIntegrityName = backupEntries.find(entry => /^\d+\.integrity$/.test(entry));
+        if (backupBundleName) {
+            const bundlePath = `${OTA_ROOT}/${backupBundleName}/${BUNDLE_NAME}`;
             if (await fs.exists(bundlePath)) await fs.unlink(bundlePath);
-            await moveOtaFile(`${OTA_BACKUP_DIR}/${backupCode}`, bundlePath);
+            await moveOtaFile(`${OTA_BACKUP_DIR}/${backupBundleName}`, bundlePath);
+        }
+        if (backupIntegrityName) {
+            const versionCode = backupIntegrityName.slice(0, -".integrity".length);
+            const integrityPath = `${OTA_ROOT}/${versionCode}/${INTEGRITY_NAME}`;
+            if (await fs.exists(integrityPath)) await fs.unlink(integrityPath);
+            await moveOtaFile(`${OTA_BACKUP_DIR}/${backupIntegrityName}`, integrityPath);
         }
         if (await fs.exists(OTA_TAG_BACKUP)) {
             await moveOtaFile(OTA_TAG_BACKUP, OTA_TAG);
@@ -245,24 +284,23 @@ async function recoverOtaSwitch(): Promise<boolean> {
     return restoredTag;
 }
 
-/** 作用：备份旧标记及待替换的同号文件，失败时先恢复文件再恢复标记。 */
-async function switchOtaBundle(
-    temporaryDir: string,
-    versionCode: number,
-    content: string,
-    replaceBundle: boolean,
-): Promise<void> {
+/** 作用：整组切换 bundle、完整性文件及四段标记，失败时先恢复文件再恢复标记。 */
+async function switchOtaBundle(temporaryDir: string, versionCode: number, content: string): Promise<void> {
     const nextTag = `${temporaryDir}/ota_version`;
-    const bundlePath = `${OTA_ROOT}/${versionCode}/${BUNDLE_NAME}`;
+    const bundleDir = `${OTA_ROOT}/${versionCode}`;
+    const bundlePath = `${bundleDir}/${BUNDLE_NAME}`;
+    const integrityPath = `${bundleDir}/${INTEGRITY_NAME}`;
+    const backupBundlePath = `${OTA_BACKUP_DIR}/${versionCode}`;
+    const backupIntegrityPath = `${OTA_BACKUP_DIR}/${versionCode}.integrity`;
     await fs.writeFile(nextTag, content, "utf8");
     await fs.mkdir(OTA_BACKUP_DIR);
 
     try {
         if (await fs.exists(OTA_TAG)) await moveOtaFile(OTA_TAG, OTA_TAG_BACKUP);
-        if (replaceBundle) {
-            if (await fs.exists(bundlePath)) await moveOtaFile(bundlePath, `${OTA_BACKUP_DIR}/${versionCode}`);
-            await moveOtaFile(`${temporaryDir}/${BUNDLE_NAME}`, bundlePath);
-        }
+        if (await fs.exists(bundlePath)) await moveOtaFile(bundlePath, backupBundlePath);
+        if (await fs.exists(integrityPath)) await moveOtaFile(integrityPath, backupIntegrityPath);
+        await moveOtaFile(`${temporaryDir}/${BUNDLE_NAME}`, bundlePath);
+        await moveOtaFile(`${temporaryDir}/${INTEGRITY_NAME}`, integrityPath);
         await moveOtaFile(nextTag, OTA_TAG);
     } catch (error) {
         await recoverOtaSwitch().catch(restoreError => console.warn("[OTA] 恢复旧 OTA 失败:", restoreError));

@@ -9,7 +9,8 @@ import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
 import com.gxu_tool_app.widget.WidgetRefreshPackage
 import java.io.File
 import java.io.IOException
-import java.io.RandomAccessFile
+import java.security.MessageDigest
+import java.security.NoSuchAlgorithmException
 
 class MainApplication : Application(), ReactApplication {
 
@@ -53,7 +54,8 @@ class MainApplication : Application(), ReactApplication {
                 return clearInvalidOTAMarker(versionFile)
             }
             val bundleFile = File(filesDir, "ota/$otaCode/index.android.bundle")
-            if (!isLoadableOTABundle(bundleFile)) return clearInvalidOTAMarker(versionFile)
+            val integrityFile = File(filesDir, "ota/$otaCode/index.android.bundle.integrity")
+            if (!isLoadableOTABundle(bundleFile, integrityFile)) return clearInvalidOTAMarker(versionFile)
 
             OtaRuntimeState.runningCode = otaCode
             OtaRuntimeState.runningVersionName = versionName
@@ -76,30 +78,72 @@ class MainApplication : Application(), ReactApplication {
         return null
     }
 
-    /** 作用：只检查少量文件头，拦截空 bundle 和常见的下载错误页。 */
-    private fun isLoadableOTABundle(bundleFile: File): Boolean {
-        if (!bundleFile.isFile || !bundleFile.canRead()) return false
-        val header = RandomAccessFile(bundleFile, "r").use { file ->
-            val bytes = ByteArray(minOf(file.length(), 1024L).toInt())
-            file.readFully(bytes)
-            bytes.toString(Charsets.UTF_8).trim { it.isWhitespace() || it == '\uFEFF' }
-        }
+    /** 作用：严格读取 v1 完整性信息，返回期望的 SHA-256 与精确字节数，格式不符时返回 null。 */
+    private fun readOtaIntegrity(integrityFile: File): OtaIntegrity? {
+        if (!integrityFile.isFile || !integrityFile.canRead()) return null
+        val fileLength = integrityFile.length()
+        if (fileLength !in 69L..87L) return null
+        val bytes = integrityFile.readBytes()
+        if (bytes.size.toLong() != fileLength) return null
+        if (bytes.any { it.toInt() !in 0x20..0x7E }) return null
+
+        val content = bytes.toString(Charsets.US_ASCII)
+        if (!content.startsWith("v1|") || content.length < 69 || content[67] != '|') return null
+        val sha256 = content.substring(3, 67)
+        val sizeText = content.substring(68)
+        if (sha256.length != 64 || sha256.any { it !in '0'..'9' && it !in 'a'..'f' }) return null
         if (
-            header.isEmpty() ||
-            header.startsWith("<") ||
-            header.equals("Not Found", ignoreCase = true) ||
-            header.equals("404 Not Found", ignoreCase = true) ||
-            header.equals("Access Denied", ignoreCase = true)
+            sizeText.isEmpty() ||
+            sizeText.length > 19 ||
+            sizeText[0] == '0' ||
+            sizeText.any { it !in '0'..'9' }
         ) {
+            return null
+        }
+        val size = sizeText.toLongOrNull() ?: return null
+        if (size <= 0L) return null
+        return OtaIntegrity(sha256, size)
+    }
+
+    /** 作用：先比对精确大小，再流式计算 SHA-256，验证 OTA bundle 完整性。 */
+    private fun isLoadableOTABundle(bundleFile: File, integrityFile: File): Boolean {
+        if (!bundleFile.isFile || !bundleFile.canRead()) return false
+        val integrity = readOtaIntegrity(integrityFile) ?: return false
+        if (bundleFile.length() != integrity.size) return false
+
+        val digest = try {
+            MessageDigest.getInstance("SHA-256")
+        } catch (_: NoSuchAlgorithmException) {
             return false
         }
-        val isArray = header.startsWith("[")
-        val jsonHeader = if (isArray) header.substring(1).trimStart() else header
-        if (isArray && jsonHeader == "]") return false
+        var totalBytes = 0L
+        val buffer = ByteArray(64 * 1024)
+        bundleFile.inputStream().use { input ->
+            var read = input.read(buffer)
+            while (read >= 0) {
+                digest.update(buffer, 0, read)
+                totalBytes += read
+                read = input.read(buffer)
+            }
+        }
 
-        // JSON 对象和对象数组以带双引号的键开头，普通 JS 代码块和数组表达式仍可加载。
-        return !jsonHeader.startsWith("{") || !Regex("""^\{\s*"(?:[^"\\]|\\.)*"\s*:""").containsMatchIn(jsonHeader)
+        if (totalBytes != integrity.size) return false
+        return digest.digest().toLowerHex() == integrity.sha256
     }
+
+    /** 作用：将 SHA-256 摘要字节转换为小写十六进制字符串。 */
+    private fun ByteArray.toLowerHex(): String {
+        val digits = "0123456789abcdef"
+        val result = CharArray(size * 2)
+        for (index in indices) {
+            val value = this[index].toInt() and 0xFF
+            result[index * 2] = digits[value ushr 4]
+            result[index * 2 + 1] = digits[value and 0x0F]
+        }
+        return result.concatToString()
+    }
+
+    private data class OtaIntegrity(val sha256: String, val size: Long)
 
     /** 作用：从 APK 自身的 versionName 推断渠道，必须与 JS 侧 getChannelFromVersionName 保持一致 */
     private fun apkChannel(): String =
