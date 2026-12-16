@@ -11,12 +11,12 @@
 
 ## OTA 发布
 
-1. 在 Jenkins 打开 OTA Job，选择 `beta` 或 `release`。源码来自 Job 的 SCM 分支。
+1. 由外部 OTA Job 检出目标分支，选择 `beta` 或 `release`。
 2. 保持 `PUBLISH` 未勾选，先构建并检查归档的 bundle 和 `build.json`。
 3. 确认后勾选 `PUBLISH` 运行。脚本在分发阶段预检并校验产物，上传 bundle 和 `version.json`，然后创建或更新 GitLab Release。
 4. 客户端下次启动检查并下载，再下次启动加载。
 
-部署、Job 配置和编号规则见 [Jenkins OTA 构建与发布](./ci-cd.md)。
+命令、环境变量和编号规则见 [OTA 脚本用法](./ci-cd.md)。
 
 要求：
 
@@ -44,7 +44,7 @@
 
 ## 发布说明
 
-OTA 发布说明按构建提交和 SCM 分支查找已合并的 MR。找到 MR 时按以下优先级取文本：
+OTA 发布说明按构建提交和 `OTA_BRANCH` 指定的分支查找已合并的 MR。找到 MR 时按以下优先级取文本：
 
 1. `<!-- release-notes:start -->...<!-- release-notes:end -->` 之间的内容。
 2. `## 更新内容` / `## Release Notes` 这一节。
