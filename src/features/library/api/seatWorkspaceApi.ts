@@ -1,6 +1,7 @@
 import {libraryGet, libraryPost} from "./client.ts";
 import type {
     SeatBookView,
+    SeatCancelResult,
     SeatChallenge,
     SeatChoice,
     SeatItem,
@@ -111,6 +112,14 @@ export const librarySeatApi = {
         return libraryPost<SeatReserveResult>(
             "/seats/workspace/reserve",
             payload,
+            sessionConfig(session, undefined, signal),
+        );
+    },
+
+    cancel(session: string, id: string, signal?: AbortSignal) {
+        return libraryPost<SeatCancelResult>(
+            "/seats/workspace/cancel",
+            {id},
             sessionConfig(session, undefined, signal),
         );
     },

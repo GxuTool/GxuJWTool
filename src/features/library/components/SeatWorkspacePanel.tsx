@@ -206,9 +206,12 @@ export function SeatWorkspacePanel({
                         <SeatRecordListCard
                             title={ws.view === "reservations" ? "我的预约" : "违约记录"}
                             records={ws.records.items}
+                            cancelIds={ws.view === "reservations" ? ws.records.cancelIds : undefined}
+                            cancellingId={ws.records.cancellingId}
                             hasMore={ws.records.hasMore}
                             working={ws.working}
                             onLoadMore={ws.records.loadMore}
+                            onCancel={ws.view === "reservations" ? ws.records.cancel : undefined}
                         />
                     ) : null}
                 </>

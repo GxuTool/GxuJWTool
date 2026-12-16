@@ -90,6 +90,7 @@ export interface SeatViewData {
     filters?: Record<string, SeatChoice[]>;
     seats?: SeatItem[];
     records?: string[][];
+    cancelIds?: (string | null)[];
     notice?: string;
     next?: string | null;
 }
@@ -101,6 +102,7 @@ export interface SeatSearchResult {
 
 export interface SeatRecordsResult {
     records: string[][];
+    cancelIds?: (string | null)[];
     next: string | null;
 }
 
@@ -114,6 +116,8 @@ export interface SeatReserveResult {
     confirmed: boolean;
     message: string;
 }
+
+export type SeatCancelResult = SeatReserveResult;
 
 export interface SelectedSeatTarget {
     seat: SeatItem;

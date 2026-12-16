@@ -36,6 +36,8 @@ export function useSeatWorkspace({
     const [selectedRoom, setSelectedRoom] = useState("");
     const [layout, setLayout] = useState<(SeatItem | null)[][]>([]);
     const [records, setRecords] = useState<string[][]>([]);
+    const [cancelIds, setCancelIds] = useState<(string | null)[]>([]);
+    const [cancellingId, setCancellingId] = useState<string | null>(null);
 
     const [notice, setNotice] = useState("");
     const [noticeConfirmed, setNoticeConfirmed] = useState(false);
@@ -86,6 +88,8 @@ export function useSeatWorkspace({
             setReserveTarget(null);
             clearQuery();
             setRecords([]);
+            setCancelIds([]);
+            setCancellingId(null);
             setFiltersConfig({});
             setValues({});
             setSeatNumber("");
@@ -102,6 +106,7 @@ export function useSeatWorkspace({
                 setValues({onDate: nextFilters.onDate?.[0]?.value ?? ""});
                 if (targetView === "favorites") setSeats(data.seats ?? []);
                 setRecords(data.records ?? []);
+                setCancelIds(data.cancelIds ?? []);
                 setNotice(data.notice ?? "");
                 setNext(data.next ?? null);
             } catch (err) {
@@ -264,11 +269,46 @@ export function useSeatWorkspace({
             signal => librarySeatApi.getMoreRecords(session, view, next, signal),
             res => {
                 setRecords(prev => [...prev, ...res.records]);
+                setCancelIds(prev => [
+                    ...prev,
+                    ...(res.cancelIds ?? res.records.map(() => null)),
+                ]);
                 setNext(res.next);
             },
             false,
         );
     }, [next, view, session, runAction]);
+
+    const cancelReservation = useCallback(
+        (id: string) => {
+            if (working || cancellingId) return;
+            setCancellingId(id);
+            runAction(
+                async signal => {
+                    const result = await librarySeatApi.cancel(session, id, signal);
+                    const refreshed = await librarySeatApi.getView(
+                        session,
+                        "reservations",
+                        signal,
+                    );
+                    return {result, refreshed};
+                },
+                ({result, refreshed}) => {
+                    setRecords(refreshed.records ?? []);
+                    setCancelIds(refreshed.cancelIds ?? []);
+                    setNext(refreshed.next ?? null);
+                    setNotice(result.message);
+                    setNoticeConfirmed(result.confirmed);
+                    if (result.confirmed) {
+                        const toast = createToast(result.message, undefined, "success");
+                        toast.close(2500);
+                    }
+                },
+                false,
+            ).finally(() => setCancellingId(null));
+        },
+        [working, cancellingId, session, runAction, createToast],
+    );
 
     const openSeat = useCallback(
         (seat: SeatItem) => {
@@ -345,8 +385,11 @@ export function useSeatWorkspace({
         },
         records: {
             items: records,
+            cancelIds,
+            cancellingId,
             hasMore: Boolean(next),
             loadMore: loadMoreRecords,
+            cancel: cancelReservation,
         },
         reserve: {
             target: reserveTarget,
