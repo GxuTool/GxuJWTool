@@ -31,7 +31,7 @@ function parseArgs(argv) {
         } else if (arg === "--desc") {
             result.desc = argv[(index += 1)];
         } else if (arg === "--approve-new-dependencies") {
-            // 兼容旧流水线参数；预检不再阻塞发布。
+            // 兼容旧 CLI 参数；预检不再阻塞发布。
         } else if (arg === "--dry-run") {
             result.phase = "dry-run";
         } else if (arg === "--help" || arg === "-h") {
@@ -48,16 +48,6 @@ function parseArgs(argv) {
     if (!["verify", "build", "publish", "dry-run"].includes(result.phase)) {
         throw new Error(`不支持的 OTA 阶段: ${result.phase}`);
     }
-    const {CI_PIPELINE_SOURCE, CI_MERGE_REQUEST_TARGET_BRANCH_NAME, CI_COMMIT_BRANCH} = process.env;
-    const branch =
-        CI_PIPELINE_SOURCE === "merge_request_event" ? CI_MERGE_REQUEST_TARGET_BRANCH_NAME : CI_COMMIT_BRANCH;
-    const branchChannel = {"beta-ota": "beta", ota: "release"}[branch];
-    if (branchChannel && result.channel !== branchChannel) {
-        throw new Error(`分支 ${branch} 只允许使用 ${branchChannel} 通道`);
-    }
-    if (CI_PIPELINE_SOURCE === "merge_request_event" && result.phase === "publish") {
-        throw new Error("MR 流水线只执行校验和构建");
-    }
     return result;
 }
 
@@ -67,16 +57,17 @@ function printHelp() {
   --channel beta|release   目标通道，默认取 OTA_CHANNEL 或 release
   --phase verify           检查线上 APK 条目和本次发布的兼容性并输出提示
   --phase build            注入通道并构建 bundle 和构建信息
-  --phase publish          校验构建产物和 COS 源站清单，上传并创建或更新 Release
-  --approve-new-dependencies  兼容旧流水线参数，不再阻塞发布
+  --phase publish          校验构建产物、公开清单及 OTA_BRANCH 的远端提交，上传并创建或更新 Release
+  --approve-new-dependencies  兼容旧 CLI 参数，不再阻塞发布
   --dry-run                校验并构建，只生成本地发布计划（默认）
-  --desc <text>            覆盖版本说明，默认取 MR 描述
+  --desc <text>            覆盖版本说明，默认取 MR 描述或 HEAD 提交说明
   -h, --help               查看帮助`);
 }
 
 async function main() {
     const args = parseArgs(process.argv.slice(2));
     const {channel, phase} = args;
+    const branch = process.env.OTA_BRANCH?.trim();
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
     const commit = git(["rev-parse", "HEAD"]).trim();
 
@@ -85,10 +76,11 @@ async function main() {
         return;
     }
 
-    if (phase === "publish" && !hasGitLabApi()) {
-        throw new Error("缺少 GitLab API 配置，无法创建 Release");
+    if (phase === "publish") {
+        if (!branch) throw new Error("缺少 OTA_BRANCH，请提供 SCM 短分支名");
+        if (!hasGitLabApi()) throw new Error("缺少 GitLab API 配置，无法复核分支或创建 Release");
     }
-    const {manifest, entry, appVersionCode, apkCommit, base, addedDependencies, issues} = await verifyOta(
+    const {manifest, entry, appVersionCode, apkCommit, base, addedDependencies, issues, otaListIssue} = await verifyOta(
         pkg,
         channel,
         () => fetchJson(pkg.versionJsonUrl),
@@ -99,15 +91,13 @@ async function main() {
         : base
           ? `本次变更检查，比较基线 ${base}`
           : "未执行变更比较";
-    const checkResult = issues.length ? `${issues.length} 项提示，继续发布流程` : "无提示";
+    const checkResult = issues.length ? `${issues.length} 项提示` : "无提示";
     console.log(`[OTA] ${channel}/${appVersionCode} 预检完成（${checkResult}），${checkScope}`);
     if (addedDependencies.length) {
         console.log(`[OTA] 检测到新增 npm 依赖：${addedDependencies.join("、")}`);
     }
-    if (phase === "verify") {
-        if (process.env.CI_PIPELINE_SOURCE === "push") writePublishPipeline();
-        return;
-    }
+    if (phase === "verify") return;
+    if (otaListIssue) throw new Error(otaListIssue);
     if (!manifest || !entry || typeof entry.ori?.official !== "string" || !entry.ori.official.trim()) {
         throw new Error(`线上 version.json 无法读取或不包含可发布的 ${channel}/${appVersionCode} APK 条目`);
     }
@@ -131,26 +121,14 @@ async function main() {
     const duplicate =
         otaList.find(item => item.commit === commit && item.sha256 === sha256) ??
         (latest?.sha256 === sha256 ? latest : null);
-    const isBranchPublish = ["push", "parent_pipeline"].includes(process.env.CI_PIPELINE_SOURCE);
-    if (phase === "publish" && !duplicate && isBranchPublish) {
-        const branch = process.env.CI_COMMIT_BRANCH;
-        const remote = git(["ls-remote", "--exit-code", "origin", `refs/heads/${branch}`]).trim();
-        if (remote.split("\t")[0] !== commit) {
-            console.log(`[OTA] ${branch} 已有更新提交，跳过过期构建 ${commit}`);
-            return;
-        }
-    }
-
     let item = duplicate;
     if (!item) {
         const plan = buildNewPlan(pkg, channel, appVersionCode, otaList, latestOtaVersionCode(manifest));
-        const description = sanitizeDescription(
-            args.desc ??
-                process.env.CI_MERGE_REQUEST_DESCRIPTION ??
-                (await fetchMergeRequestDescription()) ??
-                process.env.CI_COMMIT_MESSAGE ??
-                "",
-        );
+        const description =
+            args.desc != null
+                ? sanitizeDescription(args.desc)
+                : sanitizeDescription(await fetchMergeRequestDescription(commit, branch)) ||
+                  sanitizeDescription(git(["log", "-1", "--format=%B", commit]));
         item = {...plan, desc: description || `OTA ${plan.versionName}`, sha256, commit};
         entry.ota = [...otaList, item].sort((left, right) => right.versionCode - left.versionCode);
     }
@@ -165,8 +143,14 @@ async function main() {
     }
 
     if (!duplicate) {
+        const remote = await gitLabRequest("GET", `/repository/branches/${encodeURIComponent(branch)}`);
+        if (!remote?.commit?.id) throw new Error(`GitLab 未返回 ${branch} 的头部 SHA`);
+        if (remote.commit.id !== commit) {
+            console.log(`[OTA] ${branch} 头部为 ${remote.commit.id}，跳过过期构建 ${commit}`);
+            return;
+        }
         await putObject({
-            key: bundleKey(channel, appVersionCode, item.versionCode),
+            key: bundleKey(appVersionCode, item.versionCode),
             body: bundle,
             contentType: "application/octet-stream",
             cacheControl: "public, max-age=31536000, immutable",
@@ -190,25 +174,6 @@ async function main() {
         apkUrl: entry.ori.official,
     });
     console.log(`[Release] ${result.webUrl ?? result.tagName}`);
-}
-
-// 根据预检结果生成自动发布子流水线。
-function writePublishPipeline() {
-    const command = 'node scripts/ci/publish-ota.mjs --channel "$OTA_CHANNEL" --phase publish';
-    const pipeline = {
-        include: [{local: "/.gitlab/ci/ota-jobs.yml"}],
-        stages: ["build", "publish"],
-        build_ota: {extends: ".ota_build"},
-        publish_ota: {
-            extends: ".ota_publish",
-            when: "on_success",
-            allow_failure: false,
-            script: [command],
-        },
-    };
-    const output = path.join(ROOT, "dist", "ota-publish-pipeline.yml");
-    fs.mkdirSync(path.dirname(output), {recursive: true});
-    fs.writeFileSync(output, `${JSON.stringify(pipeline, null, 4)}\n`, "utf8");
 }
 
 function hashBundle(bundle) {
@@ -290,18 +255,23 @@ function buildBundle(pkg, channel, commit) {
 }
 
 /**
- * 读取所有通道已发布的最大 OTA 编号，保证新补丁 id 全局顺延。
+ * 读取所有通道的清单和本地 Git 标签中的最大 OTA 编号，避开已占用的编号。
  * @param manifest 线上 version.json
  * @returns 当前最大 OTA versionCode；没有记录时返回 0
  */
 function latestOtaVersionCode(manifest) {
+    const tags = git(["tag", "--list", "ota-beta-*", "ota-release-*"]).split(/\r?\n/);
+    const latestTag = tags.reduce((max, tag) => {
+        const versionCode = Number(/^ota-(?:beta|release)-(\d+)$/.exec(tag)?.[1]);
+        return Number.isSafeInteger(versionCode) ? Math.max(max, versionCode) : max;
+    }, 0);
     return Object.values(manifest).reduce((max, versions) => {
         if (!Array.isArray(versions)) return max;
         return versions.reduce((channelMax, version) => {
             const items = Array.isArray(version?.ota) ? version.ota : [];
             return items.reduce((otaMax, item) => Math.max(otaMax, item.versionCode ?? 0), channelMax);
         }, max);
-    }, 0);
+    }, latestTag);
 }
 
 function buildNewPlan(pkg, channel, appVersionCode, otaList, latestVersionCode) {
@@ -341,9 +311,8 @@ function todaySeq() {
     return `${month}${day}`;
 }
 
-async function fetchMergeRequestDescription() {
-    const {CI_COMMIT_SHA, CI_COMMIT_BRANCH} = process.env;
-    if (!CI_COMMIT_SHA || !hasGitLabApi()) {
+async function fetchMergeRequestDescription(commit, branch) {
+    if (!hasGitLabApi()) {
         return null;
     }
 
@@ -351,22 +320,22 @@ async function fetchMergeRequestDescription() {
     try {
         mergeRequests = await gitLabRequest(
             "GET",
-            `/repository/commits/${encodeURIComponent(CI_COMMIT_SHA)}/merge_requests`,
+            `/repository/commits/${encodeURIComponent(commit)}/merge_requests`,
         );
 
-        if (Array.isArray(mergeRequests) && CI_COMMIT_BRANCH) {
-            const candidates = mergedMergeRequests(mergeRequests, CI_COMMIT_BRANCH);
+        if (Array.isArray(mergeRequests) && branch) {
+            const candidates = mergedMergeRequests(mergeRequests, branch);
             if (candidates.length === 0) {
                 const query = new URLSearchParams({
                     state: "merged",
-                    target_branch: CI_COMMIT_BRANCH,
+                    target_branch: branch,
                     order_by: "updated_at",
                     sort: "desc",
                     per_page: "20",
                 });
                 const branchMergeRequests = await gitLabRequest("GET", `/merge_requests?${query}`);
                 mergeRequests = Array.isArray(branchMergeRequests)
-                    ? branchMergeRequests.filter(mergeRequest => matchesCommit(mergeRequest, CI_COMMIT_SHA))
+                    ? branchMergeRequests.filter(mergeRequest => matchesCommit(mergeRequest, commit))
                     : [];
             }
         }
@@ -376,11 +345,11 @@ async function fetchMergeRequestDescription() {
     }
 
     if (!Array.isArray(mergeRequests)) return null;
-    const candidates = mergedMergeRequests(mergeRequests, CI_COMMIT_BRANCH);
+    const candidates = mergedMergeRequests(mergeRequests, branch);
     candidates.sort(
         (left, right) => new Date(right.merged_at ?? 0).getTime() - new Date(left.merged_at ?? 0).getTime(),
     );
-    const mergeRequest = candidates[0] ?? (CI_COMMIT_BRANCH ? null : mergeRequests[0]);
+    const mergeRequest = candidates[0] ?? (branch ? null : mergeRequests[0]);
     return mergeRequest?.description || mergeRequest?.title || null;
 }
 

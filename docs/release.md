@@ -6,28 +6,28 @@
 - App 版本名由 `package.json.version` 提供，例如 `2.2.0`；`android/app/build.gradle` 的 `versionName` 必须与之保持一致。
 - 客户端以**已安装 APK 的 `versionName`** 判断 OTA 渠道：含 `beta`（忽略大小写）走 beta 渠道，否则走 release 渠道。
   因此 beta 整包的 `versionName` 必须带 `beta`（如 `2.2.0 beta`），正式包不得带。
-- OTA 版本号按同通道、同 APK 版本递增。
+- OTA 版本号在所有通道和 APK 版本之间全局递增。
 - OTA 版本名示例为 `2.2.0-beta-103002` 和 `2.2.0-103002`。
 
 ## OTA 发布
 
-1. feature/fix 从 `vX.X` 切出，PR 合回 `vX.X`。
-2. 从 `vX.X` 向 `beta-ota` / `ota` 发 PR。
-3. MR 流水线检查 APK 条目和底包差异，通过后试构建 bundle。
-4. 合并到受保护的发布分支后，push 流水线自动复查、构建和发布。
-5. 脚本上传 bundle 和 `version.json`，然后创建或更新 GitLab Release。
-6. 客户端下次启动检查并下载，再下次启动加载。
+1. 在 Jenkins 打开 OTA Job，选择 `beta` 或 `release`。源码来自 Job 的 SCM 分支。
+2. 保持 `PUBLISH` 未勾选，先构建并检查归档的 bundle 和 `build.json`。
+3. 确认后勾选 `PUBLISH` 运行。脚本在分发阶段预检并校验产物，上传 bundle 和 `version.json`，然后创建或更新 GitLab Release。
+4. 客户端下次启动检查并下载，再下次启动加载。
+
+部署、Job 配置和编号规则见 [Jenkins OTA 构建与发布](./ci-cd.md)。
 
 要求：
 
 - Beta 与正式版都执行底包兼容性检查。
-- `version.json` 里必须已有对应通道和 `versionCode` 的 APK 条目，填有 `ori.official` 以及该 APK 实际构建的完整
-  `apkCommit`。
+- `version.json` 里必须已有对应通道和 `versionCode` 的 APK 条目并填有 `ori.official`。新 APK 条目应记录实际构建时的完整 `apkCommit`。
+- 旧 APK 条目缺少 `apkCommit` 时，预检回退到 `OTA_BASE_SHA` 并在日志说明比较范围。没有可用的基线时，预检提示无法比较。
 - OTA 不能先于 APK；新版本先发整包，再发 OTA。
 
 ## GitLab Release
 
-- 每次 OTA 发布成功后自动创建或更新，不会在 MR 校验阶段提前创建。
+- 每次 OTA 发布成功后自动创建或更新 GitLab Release。
 - 标签：`ota-beta-<OTA versionCode>` / `ota-release-<OTA versionCode>`。
 - 名称：`<OTA versionName> · <channel> OTA`。
 - 说明：复用本次 OTA 的发布说明，并附通道、App/OTA 版本、commit。
@@ -44,11 +44,13 @@
 
 ## 发布说明
 
-发布说明取发布 PR 的描述，按以下优先级：
+OTA 发布说明按构建提交和 SCM 分支查找已合并的 MR。找到 MR 时按以下优先级取文本：
 
 1. `<!-- release-notes:start -->...<!-- release-notes:end -->` 之间的内容。
 2. `## 更新内容` / `## Release Notes` 这一节。
-3. 整段描述；为空时回退到 MR 标题，再回退到 commit message。
+3. 整段描述，描述为空时取 MR 标题。
+
+没有可用的 MR 说明时，使用构建提交的说明。
 
 脚本会去掉 Markdown 标记、图片、链接和 HTML 注释，截断到 4000 字符，然后写入 `version.json` 的 `desc`；同一份文本也会作为 GitLab Release 的更新内容。
 

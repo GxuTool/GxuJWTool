@@ -41,9 +41,8 @@ function prepareDependencies() {
     }
 
     const registryHost = "gitlab.unde.site";
-    const jobToken = process.env.CI_SERVER_HOST === registryHost ? process.env.CI_JOB_TOKEN : undefined;
-    const token = process.env.GITLAB_NPM_TOKEN || jobToken;
-    if (!token) throw new Error("依赖缓存未命中，需要能读取项目 86 npm 仓库的 GITLAB_NPM_TOKEN 或 CI_JOB_TOKEN");
+    const token = process.env.GITLAB_NPM_TOKEN;
+    if (!token) throw new Error("依赖缓存未命中，需要能读取项目 86 npm 仓库的 GITLAB_NPM_TOKEN");
     if (fs.existsSync(stamp)) fs.unlinkSync(stamp);
 
     const authDir = fs.mkdtempSync(path.join(os.tmpdir(), "gxu-ota-npm-"));
