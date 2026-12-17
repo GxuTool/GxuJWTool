@@ -1,5 +1,5 @@
 import {isAxiosError} from "axios";
-import {ensureJwAuthenticated} from "@/core/auth/Jw/JwMachine.ts";
+import {ensureJwAuthenticated} from "@/core/auth/provider/Jw/JwMachine.ts";
 import {backendHttp} from "@/features/backend/api";
 import type {ApiResponse} from "@/core/type/global.ts";
 import {electiveProgressSchema, type ElectiveProgress} from "../schema/progress.ts";
