@@ -1,6 +1,6 @@
 import {useEffect, useState} from "react";
 import moment from "moment";
-import {useJwAccount} from "@/core/auth/Jw/hooks/useJwAccount.ts";
+import {useJwAccount} from "@/core/auth/provider/Jw/hooks/useJwAccount.ts";
 import {userProfileRepo} from "@/core/repo/userProfileRepo.ts";
 import {classScheduleApi} from "@/features/classCourseSchedule/api";
 import type {ClassDetail} from "gxu-tool-adapters/jw";

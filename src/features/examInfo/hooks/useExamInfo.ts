@@ -4,7 +4,7 @@ import {examInfoRepo} from "@/features/examInfo/repo/ExamInfoRepo.ts";
 import {ExamInfoRepo} from "@/features/examInfo/type";
 import {ExamWithMeta} from "@/features/examInfo/type/exam.types.ts";
 import {parseExamTime} from "@/features/examInfo/utils/timeParser.ts";
-import {useJwAccount} from "@/core/auth/Jw/hooks/useJwAccount.ts";
+import {useJwAccount} from "@/core/auth/provider/Jw/hooks/useJwAccount.ts";
 
 /**
  * 作用：考试信息的本地优先 + 后台静默更新 hook。

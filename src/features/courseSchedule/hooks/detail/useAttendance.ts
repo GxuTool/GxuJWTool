@@ -1,6 +1,6 @@
-import {attendanceMachine} from "@/core/auth/attendance/attendanceMachine.ts";
-import {AuthState} from "@/core/auth/createAuthCore.ts";
-import {Account} from "@/core/auth/auth.type.ts";
+import {attendanceMachine} from "@/core/auth/provider/attendance/attendanceMachine.ts";
+import {AuthState} from "@/core/auth/engine/createAuthCore.ts";
+import {Account} from "@/core/auth/engine/auth.type.ts";
 import {SchoolTermValue} from "@/type/global.ts";
 import {attendanceApi} from "@/features/attendance/api";
 import {AttendanceSystemType as AST} from "@/type/api/auth/attendanceSystem.ts";
@@ -28,16 +28,13 @@ const useAttendanceStore = create<AttendanceStoreState>()(() => {
     };
 });
 
-function normalizeAttendance(
-    raw: AST.AttendanceData[],
-    startDay: moment.Moment,
-): ScheduleTableItem[] {
+function normalizeAttendance(raw: AST.AttendanceData[], startDay: moment.Moment): ScheduleTableItem[] {
     return raw.map(item => ({
         id: `${item.day}-${item.periodSplit}`,
         week: moment(item.day).diff(startDay, "week") + 1,
-        day: moment(item.day).day() as ScheduleTableItem['day'],
-        begin: Number(item.periodSplit.split(",")[0]) as ScheduleTableItem['begin'],
-        end: Number(item.periodSplit.split(",")[1]) as ScheduleTableItem['end'],
+        day: moment(item.day).day() as ScheduleTableItem["day"],
+        begin: Number(item.periodSplit.split(",")[0]) as ScheduleTableItem["begin"],
+        end: Number(item.periodSplit.split(",")[1]) as ScheduleTableItem["end"],
         title: item.courseName,
         kind: "attendance",
         status: item.atdStateId,
@@ -84,7 +81,7 @@ export const useAttendance = () => {
             const cal = await attendanceApi.calenderData.getBySchoolTerm(year, term);
             if (!cal) return;
 
-            const res = await attendanceApi.getPersonalData(cal.calendarId, {page_size:1000});
+            const res = await attendanceApi.getPersonalData(cal.calendarId, {page_size: 1000});
             const fetchedRaw = res.data.records;
 
             if (fetchedRaw) {

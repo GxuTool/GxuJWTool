@@ -79,21 +79,6 @@ export const authApi = {
     },
 
     /**
-     * 测试是否登录成功
-     */
-    async testToken(): Promise<boolean> {
-        const res = await http.get("http://ca.gxu.edu.cn:81/zfim/application/home/getYyfz.zf");
-        console.log(res);
-        return typeof res.data === "object";
-    },
-
-    async logout(): Promise<void> {
-        const res = await http.get("https://ca.gxu.edu.cn:8443/zfca/logout?service=http://ca.gxu.edu.cn:81/zfim/logout");
-        console.log(res);
-    },
-
-
-    /**
      * 登录工程训练中心，返回请求头使用的 `Authorization` 的Token（data.token）和对应的学生码
      */
     loginEngTraining: async (): Promise<{

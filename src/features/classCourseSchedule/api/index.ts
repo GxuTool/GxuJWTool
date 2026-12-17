@@ -1,6 +1,6 @@
 import {backendHttp} from "@/features/backend/api";
 import type {ClassDetail, Major, Schedule, School} from "gxu-tool-adapters/jw";
-import {ensureJwAuthenticated} from "@/core/auth/Jw/JwMachine.ts";
+import {ensureJwAuthenticated} from "@/core/auth/provider/Jw/JwMachine.ts";
 
 /**
  * 班级课表相关接口，对应后端 ScheduleController（路由前缀 /jw/schedule）。

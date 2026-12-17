@@ -10,12 +10,12 @@ import {usePagerView} from "react-native-pager-view";
 import {useUserConfig} from "@/hooks/useUserConfig.ts";
 import {UnJsonEditor, UnPressable, UnText} from "@/components/un-ui";
 import {TimeScheduleView} from "@/components/tool/infoQuery/courseSchedule/TimeScheduleView.tsx";
-import {useJwAccount} from "@/core/auth/Jw/hooks/useJwAccount";
+import {useJwAccount} from "@/core/auth/provider/Jw/hooks/useJwAccount";
 import type {ScheduleScope} from "@/features/courseSchedule/repo/personalSchedule";
 import {PracticalCourseList} from "@/features/courseSchedule/components/PracticalCourseList.tsx";
-import {useJwAuth} from "@/core/auth/Jw/hooks/useJwAuth.ts";
-import {useUnifiedAuth} from "@/core/auth/unified/hook/useUnifiedAuth.ts";
-import {useAttendanceAuth} from "@/core/auth/attendance/hooks/useAttendanceAuth.ts";
+import {useJwAuth} from "@/core/auth/provider/Jw/hooks/useJwAuth.ts";
+import {useUnifiedAuth} from "@/core/auth/provider/unified/hook/useUnifiedAuth.ts";
+import {useAttendanceAuth} from "@/core/auth/provider/attendance/hooks/useAttendanceAuth.ts";
 import {CourseClass} from "@/class/jw/course.ts";
 import {NextEventBanner} from "@/features/courseSchedule/components/NextEventBanner.tsx";
 import {MainBottomSheet} from "@/features/courseSchedule/components/sheets/MainBottomSheet.tsx";
@@ -26,6 +26,8 @@ import {useTimelineLayers} from "@/features/courseSchedule/hooks/useTimelineLaye
 import {useShift} from "../hooks/detail/useShift";
 import {timelineEvents} from "../utils/timelineEvents";
 import {SolarTermBadge} from "./SolarTerms/SolarTermBadge";
+import {AuthState} from "@/core/auth/engine/auth.type.ts";
+import {AuthStatePoints} from "@/features/courseSchedule/components/AuthStatePoints.tsx";
 
 // 菜单的类型
 export type SheetState =
@@ -37,6 +39,45 @@ export type SheetState =
     | {type: "courseDetail"; course: Schedule["theoryList"][number]}
     | {type: "examDetail"; exam: ExamWithMeta}
     | {type: "courseConflict"; courses: CourseClass[]; day: moment.Moment};
+
+type AuthVisual = {
+    iconName: "account-network-outline" | "account-network-off-outline";
+    color: string;
+    spinning?: boolean;
+};
+
+function getAuthVisual(
+    status: AuthState["status"] | undefined,
+    theme: ReturnType<typeof useTheme>["theme"],
+): AuthVisual {
+    switch (status) {
+        case "authenticated":
+            return {
+                iconName: "account-network-outline",
+                color: theme.colors.success, // 绿
+            };
+
+        case "authenticating":
+            return {
+                iconName: "account-network-off-outline",
+                color: theme.colors.grey0,
+                spinning: true,
+            };
+
+        case "has_account_not_authenticated":
+            return {
+                iconName: "account-network-off-outline",
+                color: theme.colors.primary, // 红
+            };
+
+        case "unknown":
+        default:
+            return {
+                iconName: "account-network-off-outline",
+                color: theme.colors.grey1, // 更浅的灰，弱化
+            };
+    }
+}
 
 /**
  * 课表
@@ -134,24 +175,11 @@ export function ScheduleCard() {
             <Flex justify="space-between" style={style.cardTitle}>
                 <Flex direction="row" align="center" gap={8}>
                     <Text h4>日程表</Text>
-                    <UnPressable
+                    <AuthStatePoints
                         onPress={function () {
                             return setSheet({type: "menu"});
                         }}
-                        style={{flexDirection: "row", alignItems: "center", gap: 8}}>
-                        {[JWAuthState, unifiedAuthState, attendanceAuthState].map((i, idx) =>
-                            i?.status !== "authenticated" ? (
-                                <Icon
-                                    key={idx}
-                                    name="account-network-off-outline"
-                                    size={24}
-                                    color={theme.colors.error}
-                                />
-                            ) : (
-                                <Icon key={idx} name="account-network-outline" size={24} color={theme.colors.success} />
-                            ),
-                        )}
-                    </UnPressable>
+                    />
                     <SolarTermBadge />
                 </Flex>
                 <Flex gap={15} justify="flex-end">

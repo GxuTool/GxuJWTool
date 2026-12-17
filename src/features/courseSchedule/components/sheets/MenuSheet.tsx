@@ -2,15 +2,17 @@ import {StyleSheet, Text, View} from "react-native";
 import {Icon, UnPressable, UnText} from "@/components/un-ui";
 import {Divider, useTheme} from "@rneui/themed";
 import {useNavigation} from "@react-navigation/native";
-import {AuthStateMap} from "@/core/auth/auth.type.ts";
 
-import {useAttendanceAuth} from "@/core/auth/attendance/hooks/useAttendanceAuth.ts";
-import {useJwAuth} from "@/core/auth/Jw/hooks/useJwAuth.ts";
-import {useUnifiedAuth} from "@/core/auth/unified/hook/useUnifiedAuth.ts";
+import {useAttendanceAuth} from "@/core/auth/provider/attendance/hooks/useAttendanceAuth.ts";
+import {useJwAuth} from "@/core/auth/provider/Jw/hooks/useJwAuth.ts";
+import {useUnifiedAuth} from "@/core/auth/provider/unified/hook/useUnifiedAuth.ts";
 import {SheetState} from "@/features/courseSchedule/components/ScheduleCard.tsx";
+import {getAuthStatusTone} from "@/features/courseSchedule/components/AuthStatePoints.tsx";
+import {useAppTheme} from "@/core/theme/ThemeContext.tsx";
 
 export const MenuSheet = ({setSheet}: {setSheet: (s: SheetState) => void}) => {
     const {theme} = useTheme();
+    const {tokens} = useAppTheme();
 
     const navigation = useNavigation<any>();
 
@@ -60,26 +62,21 @@ export const MenuSheet = ({setSheet}: {setSheet: (s: SheetState) => void}) => {
                 账号状态 | 可跳转至对应登录页
             </Text>
             <View style={styles.gridContainer}>
-                {authItems.map(item => (
-                    <UnPressable
-                        key={item.label}
-                        style={styles.gridItem}
-                        onPress={() => {
-                            setSheet({type: "closed"});
-                            navigation.navigate("setting", {screen: item.screen});
-                        }}>
-                        <Icon
-                            name={item.icon}
-                            size={24}
-                            color={
-                                item.auth?.status === AuthStateMap.Authenticated
-                                    ? theme.colors.success
-                                    : theme.colors.error
-                            }
-                        />
-                        <UnText>{item.label}</UnText>
-                    </UnPressable>
-                ))}
+                {authItems.map(item => {
+                    const {tone} = getAuthStatusTone(item.auth);
+                    return (
+                        <UnPressable
+                            key={item.label}
+                            style={styles.gridItem}
+                            onPress={() => {
+                                setSheet({type: "closed"});
+                                navigation.navigate("setting", {screen: item.screen});
+                            }}>
+                            <Icon name={item.icon} size={24} color={tokens.status[tone].dot} />
+                            <UnText>{item.label}</UnText>
+                        </UnPressable>
+                    );
+                })}
             </View>
             <Divider />
             <View style={styles.gridContainer}>

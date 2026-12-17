@@ -3,15 +3,14 @@ import {store} from "@/core/store.ts";
 import moment from "moment";
 import {SchoolTermValue, SchoolYearValue} from "@/type/global.ts";
 import {backendHttp} from "@/features/backend/api";
-import {mmkv} from "@/store/mmkv.ts";
-import type {AttendanceSession} from "@/core/auth/attendance/attendance.type.ts";
+import {attendanceAuthStore} from "@/core/auth/store.ts";
 
 import type {RecordPage, Schedule} from "@gxutool/adapters/attendance";
 
 // ─── helper：统一处理 token + headers ───
 
 async function getAuthHeaders(): Promise<Record<string, string> | null> {
-    const session = mmkv.getObject<AttendanceSession>("attendanceSession");
+    const session = attendanceAuthStore.getSession();
     if (!session?.token) return null;
     return {Authorization: "Token " + session.token};
 }
@@ -83,7 +82,7 @@ async function getPersonalDataV2(year: number, term: number): Promise<RecordPage
 }
 
 async function getTableDataV2(year: number, term: number, currentWeek: number): Promise<Schedule | null> {
-    const session = mmkv.getObject<AttendanceSession>("attendanceSession");
+    const session = attendanceAuthStore.getSession();
     if (!session?.userId) return null;
 
     const calendarId = 2 * year + term - 4033;
@@ -98,7 +97,6 @@ async function getTableDataV2(year: number, term: number, currentWeek: number): 
 // ─── 导出 ───
 
 export const attendanceApi = {
-    getMenuData,
     calenderData,
     getPersonalData,
     getPersonalDataV2,

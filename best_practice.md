@@ -340,7 +340,7 @@ api
 - [ ] 修正 `src/core/http.ts`：response error interceptor 必须 `Promise.reject(error)`。
 - [ ] 移除 `src/core/http.ts` request interceptor 里的账号 Toast；账号状态由 auth UI 显示。
 - [ ] 完成教务认证统一入口：业务 API 只调用 `ensureJwAuthenticated()`。
-- [ ] 停止在业务路径使用 `src/js/jw/jwxt.ts` 的 `testToken`、`refreshToken`、`unifiedLogin`。
+- [ ] 停止在业务路径使用 `src/js/jw/jwxt.ts` 的 `checkSession`、`refreshToken`、`unifiedLogin`。
 - [ ] 把旧 `jwxt.ts` 中的 Cookie 清理移到登录边界，最终删除旧认证入口。
 - [ ] 清理底层 API 的 `ToastAndroid.show`，改成返回状态或抛错。
 

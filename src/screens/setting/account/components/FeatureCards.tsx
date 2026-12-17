@@ -1,5 +1,5 @@
 import {Flex, Icon, UnIconProps, UnText} from "@/components/un-ui";
-import {AuthState} from "@/core/auth/auth.type.ts";
+import {AuthState} from "@/core/auth/engine/auth.type.ts";
 import {useTheme} from "@rneui/themed";
 
 export type MaterialIconName = Extract<UnIconProps, {type?: "material"}>["name"];

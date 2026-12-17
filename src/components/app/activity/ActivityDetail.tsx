@@ -23,7 +23,8 @@ function copy(value: string, tip: string) {
 
 function PropItem({item, ...props}: {item: Info} & Props) {
     const label = item.label;
-    const value = item.render !== undefined ? item.render(props.activity[item.key], props.activity) : props.activity[item.key];
+    const value =
+        item.render !== undefined ? item.render(props.activity[item.key], props.activity) : props.activity[item.key];
     const style = StyleSheet.create({
         infoIcon: {
             width: 20,
@@ -40,7 +41,9 @@ function PropItem({item, ...props}: {item: Info} & Props) {
         label: <Text style={style.infoLabel}>{label}</Text>,
         value: (
             <UnPressable
-                onPress={function() { return typeof value === "string" && copy(value + "", "复制" + item.label + "成功"); }}>
+                onPress={function () {
+                    return typeof value === "string" && copy(value + "", "复制" + item.label + "成功");
+                }}>
                 <Text style={style.infoData}>{value}</Text>
             </UnPressable>
         ),
@@ -58,23 +61,10 @@ function PropItem({item, ...props}: {item: Info} & Props) {
 export function ActivityDetail(props: Props) {
     const infoList: Info[] = [
         {key: "name", label: "活动名称"},
-        {key: "weekSpan", label: "周数", render: v=>`第${v[0]}周至第${v[1]}周`},
-        {key: "timeSpan", label: "节次", render: v=>`第${v[0]}节至第${v[1]}节`},
+        {key: "weekSpan", label: "周数", render: v => `第${v[0]}周至第${v[1]}周`},
+        {key: "timeSpan", label: "节次", render: v => `第${v[0]}节至第${v[1]}节`},
         {key: "desc", label: "活动描述"},
     ];
-
-    const style = StyleSheet.create({
-        infoIcon: {
-            width: 20,
-        },
-        infoLabel: {
-            fontSize: 20,
-            fontWeight: "bold",
-        },
-        infoData: {
-            fontSize: 16,
-        },
-    });
 
     return (
         <View {...props}>

@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {useAttendanceAuth} from "@/core/auth/attendance/hooks/useAttendanceAuth.ts";
+import {useAttendanceAuth} from "@/core/auth/provider/attendance/hooks/useAttendanceAuth.ts";
 import {ScrollView} from "react-native";
 import {ChooseTerm} from "@/components/tool/infoQuery/examInfo/ChooseTerm.tsx";
 import {Tab} from "@rneui/themed";
@@ -14,7 +14,7 @@ export function AttendanceScreen() {
 
     return (
         <ScrollView style={{flex: 1}} stickyHeaderIndices={[2]}>
-            <QuickLogin visible={authState.status !== "authenticated"} />
+            <QuickLogin visible={authState.status !== "authenticated" && authState.status !== "authenticating"} />
 
             <ChooseTerm
                 includeWholeLife={false}
