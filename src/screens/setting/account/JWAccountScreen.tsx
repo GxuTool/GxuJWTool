@@ -6,7 +6,7 @@ import {Icon} from "@/components/un-ui/Icon.tsx";
 import {Flex, UnPressable, UnText} from "@/components/un-ui";
 import {useJwAccount} from "@/core/auth/provider/Jw/hooks/useJwAccount.ts";
 import {useJwAuth} from "@/core/auth/provider/Jw/hooks/useJwAuth.ts";
-import {Account, AuthStateMap} from "@/core/auth/engine/auth.type.ts";
+import {AuthStateMap} from "@/core/auth/engine/auth.type.ts";
 import type {AuthState} from "@/core/auth/engine/createAuthCore.ts";
 import {syncInfo} from "@/core/repo/userProfileServer.ts";
 import {loginJwEvent} from "@/features/feedback/api/event";
@@ -14,7 +14,7 @@ import {FeatureCards, FeatureItem} from "@/screens/setting/account/components/Fe
 import {UnGridInput} from "@/components/un-ui/UnGripInput.tsx";
 import {PostgraduateNoticeModal} from "@/screens/setting/account/components/PostgraduateNoticeModal.tsx";
 
-function statusMeta(state: AuthState<Account>) {
+function statusMeta(state: AuthState) {
     switch (state.status) {
         case AuthStateMap.NoAccount:
             return {label: "未配置账号", color: "#9CA3AF", bg: "#111827"};
@@ -73,13 +73,13 @@ export function JWAccountScreen() {
     const pwdInputRef = useRef<TextInput>(null);
     const canSubmit = !busy && /^\d{10}$/.test(username) && password.length > 0;
 
+    const isBanned =
+        username.substring(4, 6) === "30" || username.substring(4, 6) === "39" || username.substring(4, 6) === "59";
+
     useEffect(() => {
-        if (username.length === 10 && !hasWarned) {
-            const m = username.substring(4, 6);
-            if (m === "30" || m === "39" || m === "59") {
-                setShowModal(true);
-                setHasWarned(true);
-            }
+        if (!hasWarned && isBanned) {
+            setShowModal(true);
+            setHasWarned(true);
         }
     }, [username, hasWarned]);
 
@@ -172,10 +172,10 @@ export function JWAccountScreen() {
                     />
                     <Button
                         onPress={handleLogin}
-                        disabled={busy}
+                        disabled={busy || isBanned}
                         loading={busy}
                         radius={"lg"}
-                        buttonStyle={{height: 40, gap: 10, marginTop: 8}}>
+                        buttonStyle={{height: 40, marginTop: 8}}>
                         登录
                     </Button>
                     <FeatureCards authState={authState} items={JW_FEATURES} />
