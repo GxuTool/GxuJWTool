@@ -2,11 +2,11 @@ import {StyleSheet, Text, View} from "react-native";
 import {Icon, UnPressable, UnText} from "@/components/un-ui";
 import {Divider, useTheme} from "@rneui/themed";
 import {useNavigation} from "@react-navigation/native";
-import {AuthStateMap} from "@/core/auth/auth.type.ts";
+import {AuthStateMap} from "@/core/auth/engine/auth.type.ts";
 
-import {useAttendanceAuth} from "@/core/auth/attendance/hooks/useAttendanceAuth.ts";
-import {useJwAuth} from "@/core/auth/Jw/hooks/useJwAuth.ts";
-import {useUnifiedAuth} from "@/core/auth/unified/hook/useUnifiedAuth.ts";
+import {useAttendanceAuth} from "@/core/auth/provider/attendance/hooks/useAttendanceAuth.ts";
+import {useJwAuth} from "@/core/auth/provider/Jw/hooks/useJwAuth.ts";
+import {useUnifiedAuth} from "@/core/auth/provider/unified/hook/useUnifiedAuth.ts";
 import {SheetState} from "@/features/courseSchedule/components/ScheduleCard.tsx";
 
 export const MenuSheet = ({setSheet}: {setSheet: (s: SheetState) => void}) => {

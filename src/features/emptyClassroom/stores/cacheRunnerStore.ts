@@ -1,5 +1,5 @@
 import {create} from "zustand/react";
-import {ensureJwAuthenticated} from "@/core/auth/Jw/JwMachine";
+import {ensureJwAuthenticated} from "@/core/auth/provider/Jw/JwMachine";
 import {mmkv} from "@/store/mmkv";
 import {EmptyClassroomAuthError, fetchDay} from "../api";
 import {emptyClassroomRepo} from "../repo/EmptyClassroomRepo";

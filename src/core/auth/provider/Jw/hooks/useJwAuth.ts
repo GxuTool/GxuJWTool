@@ -1,7 +1,7 @@
-import {useCallback, useEffect, useRef, useState} from "react";
-import {Account, AuthStateMap} from "@/core/auth/auth.type.ts";
-import {JwMachine} from "@/core/auth/Jw/JwMachine.ts";
-import {AuthState} from "@/core/auth/createAuthCore.ts";
+import {useCallback, useRef, useState, useSyncExternalStore} from "react";
+import {AuthStateMap} from "@/core/auth/engine/auth.type.ts";
+import {JwMachine} from "@/core/auth/provider/Jw/JwMachine.ts";
+import {authBreaker} from "@/core/auth/engine/circuitBreaker.ts";
 
 type UiResult = {
     kind: "idle" | "success" | "error";
@@ -10,7 +10,7 @@ type UiResult = {
 };
 
 export function useJwAuth() {
-    const [authState, setAuthState] = useState<AuthState<Account>>(JwMachine.getState());
+    const authState = useSyncExternalStore(JwMachine.subscribe, JwMachine.getState);
     const [loading, setLoading] = useState(false);
     const [result, setResult] = useState<UiResult>({kind: "idle", title: ""});
 
@@ -19,12 +19,6 @@ export function useJwAuth() {
 
     const clearResult = useCallback(() => {
         setResult({kind: "idle", title: ""});
-    }, []);
-
-    useEffect(() => {
-        const unsubscribe = JwMachine.subscribe(setAuthState);
-        setAuthState(JwMachine.getState());
-        return unsubscribe;
     }, []);
 
     const login = useCallback(
@@ -38,15 +32,8 @@ export function useJwAuth() {
             }
 
             const now = Date.now();
-
-            // 防抖：800ms 内重复触发直接忽略
-            if (now - lastStartAtRef.current < 800) {
-                return {ok: false as const, state: authState};
-            }
-
-            // 并发锁：登录中禁止再发起
-            if (inFlightRef.current) {
-                return {ok: false as const, state: authState};
+            if (now - lastStartAtRef.current < 800 || inFlightRef.current) {
+                return {ok: false as const, state: JwMachine.getState()};
             }
 
             inFlightRef.current = true;
@@ -55,18 +42,25 @@ export function useJwAuth() {
             clearResult();
 
             try {
-                const state = await JwMachine.loginWithAccount({username: u, password: p});
-                setAuthState(state);
+                const account = {username: u, password: p};
+                await JwMachine.saveAccount(account);
+                const state = await JwMachine.loginWithAccount(account);
 
                 if (state.status === AuthStateMap.Authenticated) {
+                    authBreaker.reset("jw");
                     setResult({kind: "success", title: "登录成功", message: ""});
                     return {ok: true as const, state};
                 }
 
+                const message =
+                    state.status === AuthStateMap.HasAccountNotAuthenticated && state.message
+                        ? state.message
+                        : "请检查账号密码或网络环境";
+
                 setResult({
                     kind: "error",
                     title: "登录失败",
-                    message: "请检查账号密码或网络环境",
+                    message,
                 });
                 return {ok: false as const, state};
             } catch (e: any) {
@@ -75,15 +69,13 @@ export function useJwAuth() {
                     title: "发生异常",
                     message: e?.message ? String(e.message) : "未知错误",
                 });
-                const state = JwMachine.getState();
-                setAuthState(state);
-                return {ok: false as const, state};
+                return {ok: false as const, state: JwMachine.getState()};
             } finally {
                 inFlightRef.current = false;
                 setLoading(false);
             }
         },
-        [authState, clearResult],
+        [clearResult],
     );
 
     return {
@@ -92,6 +84,5 @@ export function useJwAuth() {
         result,
         clearResult,
         login,
-        setAuthState,
     };
 }

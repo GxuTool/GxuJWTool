@@ -1,7 +1,10 @@
 import {store} from "@/core/store.ts";
-import {Account} from "@/core/auth/auth.type.ts";
+import {Account} from "@/core/auth/engine/auth.type.ts";
 import {mmkv} from "@/store/mmkv.ts";
 
+/**
+ * @deprecated 弃用
+ */
 export const userMgr = {
     // 教务系统相关
     jw: {
@@ -64,6 +67,10 @@ export const userMgr = {
     // 考勤系统相关
     attendanceSystem: {
         storeAccount: (username: string, password: string) => {
+            mmkv.set("attendanceAccount", {
+                username,
+                password,
+            });
             return store.save({
                 key: "attendanceSystemAccount",
                 data: {
@@ -72,15 +79,9 @@ export const userMgr = {
                 },
             });
         },
-        getAccount: async () => {
-            try {
-                return await store.load<{username: string; password: string}>({
-                    key: "attendanceSystemAccount",
-                });
-            } catch (e) {
-                console.warn(e);
-                return null;
-            }
+        getAccountSync: (): Account | null => {
+            const account = mmkv.getObject<Account>("attendanceAccount") ?? null;
+            return account?.username && account?.password ? account : null;
         },
     },
     //文件系统相关

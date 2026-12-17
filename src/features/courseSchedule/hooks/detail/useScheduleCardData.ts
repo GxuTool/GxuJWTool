@@ -1,4 +1,4 @@
-import {useJwAccount} from "@/core/auth/Jw/hooks/useJwAccount.ts";
+import {useJwAccount} from "@/core/auth/provider/Jw/hooks/useJwAccount.ts";
 import {usePersonalCourseData} from "@/features/courseSchedule/hooks/detail/usePersonalCourseData.ts";
 import {ScheduleScope} from "@/features/courseSchedule/repo/personalSchedule.ts";
 import {useCallback, useMemo} from "react";

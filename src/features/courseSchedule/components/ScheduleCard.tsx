@@ -1,5 +1,5 @@
 import {Divider, Text, useTheme} from "@rneui/themed";
-import {StyleSheet, View} from "react-native";
+import {ActivityIndicator, StyleSheet, View} from "react-native";
 import React, {useEffect, useMemo, useState} from "react";
 import Flex from "@/components/un-ui/Flex.tsx";
 import {Icon} from "@/components/un-ui/Icon.tsx";
@@ -10,12 +10,12 @@ import {usePagerView} from "react-native-pager-view";
 import {useUserConfig} from "@/hooks/useUserConfig.ts";
 import {UnJsonEditor, UnPressable, UnText} from "@/components/un-ui";
 import {TimeScheduleView} from "@/components/tool/infoQuery/courseSchedule/TimeScheduleView.tsx";
-import {useJwAccount} from "@/core/auth/Jw/hooks/useJwAccount";
+import {useJwAccount} from "@/core/auth/provider/Jw/hooks/useJwAccount";
 import type {ScheduleScope} from "@/features/courseSchedule/repo/personalSchedule";
 import {PracticalCourseList} from "@/features/courseSchedule/components/PracticalCourseList.tsx";
-import {useJwAuth} from "@/core/auth/Jw/hooks/useJwAuth.ts";
-import {useUnifiedAuth} from "@/core/auth/unified/hook/useUnifiedAuth.ts";
-import {useAttendanceAuth} from "@/core/auth/attendance/hooks/useAttendanceAuth.ts";
+import {useJwAuth} from "@/core/auth/provider/Jw/hooks/useJwAuth.ts";
+import {useUnifiedAuth} from "@/core/auth/provider/unified/hook/useUnifiedAuth.ts";
+import {useAttendanceAuth} from "@/core/auth/provider/attendance/hooks/useAttendanceAuth.ts";
 import {CourseClass} from "@/class/jw/course.ts";
 import {NextEventBanner} from "@/features/courseSchedule/components/NextEventBanner.tsx";
 import {MainBottomSheet} from "@/features/courseSchedule/components/sheets/MainBottomSheet.tsx";
@@ -26,6 +26,7 @@ import {useTimelineLayers} from "@/features/courseSchedule/hooks/useTimelineLaye
 import {useShift} from "../hooks/detail/useShift";
 import {timelineEvents} from "../utils/timelineEvents";
 import {SolarTermBadge} from "./SolarTerms/SolarTermBadge";
+import {AuthState} from "@/core/auth/engine/auth.type.ts";
 
 // 菜单的类型
 export type SheetState =
@@ -37,6 +38,45 @@ export type SheetState =
     | {type: "courseDetail"; course: Schedule["theoryList"][number]}
     | {type: "examDetail"; exam: ExamWithMeta}
     | {type: "courseConflict"; courses: CourseClass[]; day: moment.Moment};
+
+type AuthVisual = {
+    iconName: "account-network-outline" | "account-network-off-outline";
+    color: string;
+    spinning?: boolean;
+};
+
+function getAuthVisual(
+    status: AuthState["status"] | undefined,
+    theme: ReturnType<typeof useTheme>["theme"],
+): AuthVisual {
+    switch (status) {
+        case "authenticated":
+            return {
+                iconName: "account-network-outline",
+                color: theme.colors.success, // 绿
+            };
+
+        case "authenticating":
+            return {
+                iconName: "account-network-off-outline",
+                color: theme.colors.grey0,
+                spinning: true,
+            };
+
+        case "has_account_not_authenticated":
+            return {
+                iconName: "account-network-off-outline",
+                color: theme.colors.primary, // 红
+            };
+
+        case "unknown":
+        default:
+            return {
+                iconName: "account-network-off-outline",
+                color: theme.colors.grey1, // 更浅的灰，弱化
+            };
+    }
+}
 
 /**
  * 课表
@@ -139,18 +179,17 @@ export function ScheduleCard() {
                             return setSheet({type: "menu"});
                         }}
                         style={{flexDirection: "row", alignItems: "center", gap: 8}}>
-                        {[JWAuthState, unifiedAuthState, attendanceAuthState].map((i, idx) =>
-                            i?.status !== "authenticated" ? (
-                                <Icon
-                                    key={idx}
-                                    name="account-network-off-outline"
-                                    size={24}
-                                    color={theme.colors.error}
-                                />
-                            ) : (
-                                <Icon key={idx} name="account-network-outline" size={24} color={theme.colors.success} />
-                            ),
-                        )}
+                        {/*TODO: 在 AuthStateMap（或编排器状态）里区分一个 Authenticating（正在自动登录中） 状态； 首页图标按 3*/}
+                        {/*TODO: 种视觉态渲染： Authenticated → 绿色连接图标 Authenticating（开屏自动登录中）→*/}
+                        {/*TODO: 灰色/主题色平静图标（或微弱转圈），不报警 NoAccount /*/}
+                        {/*TODO: HasAccountNotAuthenticated（确认没号、或登录失败/熔断）→ 红色断开图标*/}
+                        {[JWAuthState, unifiedAuthState, attendanceAuthState].map((i, idx) => {
+                            const visual = getAuthVisual(i?.status, theme);
+                            if (visual.spinning) {
+                                return <ActivityIndicator key={idx} size={20} color={visual.color} />;
+                            }
+                            return <Icon key={idx} name={visual.iconName} size={24} color={visual.color} />;
+                        })}
                     </UnPressable>
                     <SolarTermBadge />
                 </Flex>

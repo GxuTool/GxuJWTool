@@ -1,5 +1,5 @@
 import {useStartDay} from "@/features/courseSchedule/hooks/detail/useStartDay.ts";
-import {useAttendanceAuth} from "@/core/auth/attendance/hooks/useAttendanceAuth.ts";
+import {useAttendanceAuth} from "@/core/auth/provider/attendance/hooks/useAttendanceAuth.ts";
 import {useEffect, useMemo, useState} from "react";
 import {attendanceApi} from "@/features/attendance/api";
 import moment from "moment";

@@ -1,14 +1,14 @@
 import {useEffect, useMemo, useState} from "react";
 import {isAxiosError} from "axios";
 import type {SelectedCourse} from "gxu-tool-adapters/jw";
-import {useJwAccount} from "@/core/auth/Jw/hooks/useJwAccount.ts";
-import {ensureJwAuthenticated} from "@/core/auth/Jw/JwMachine.ts";
+import {useJwAccount} from "@/core/auth/provider/Jw/hooks/useJwAccount.ts";
+import {ensureJwAuthenticated} from "@/core/auth/provider/Jw/JwMachine.ts";
 import type {ApiResponse} from "@/core/type/global.ts";
 import {backendHttp} from "@/features/backend/api";
 import {selectedCourseApi} from "@/features/selectedCourse/api";
 import {selectedCourseRepo} from "@/features/selectedCourse/repo/SelectedCourseRepo.ts";
 import {mmkv} from "@/store/mmkv.ts";
-import {electiveProgressSchema, getElectiveCourseRows, getElectiveSummary, type ElectiveProgress} from "../utils";
+import {type ElectiveProgress, electiveProgressSchema, getElectiveCourseRows, getElectiveSummary} from "../utils";
 
 const ALL_SELECTED_COURSES = {kind: "all"} as const;
 

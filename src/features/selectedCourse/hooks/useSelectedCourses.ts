@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {useJwAccount} from "@/core/auth/Jw/hooks/useJwAccount.ts";
+import {useJwAccount} from "@/core/auth/provider/Jw/hooks/useJwAccount.ts";
 import {selectedCourseApi} from "@/features/selectedCourse/api";
 import {selectedCourseRepo} from "@/features/selectedCourse/repo/SelectedCourseRepo.ts";
 import type {SelectedCourseScope} from "@/features/selectedCourse/type";

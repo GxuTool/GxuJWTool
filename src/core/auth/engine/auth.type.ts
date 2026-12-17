@@ -2,6 +2,8 @@ export enum AuthStateMap {
     NoAccount = "no_account",
     HasAccountNotAuthenticated = "has_account_not_authenticated",
     Authenticated = "authenticated",
+    Authenticating = "authenticating",
+    Unknown = "unknown",
 }
 
 export type Account = {
@@ -14,6 +16,9 @@ export type AuthState =
           status: AuthStateMap.NoAccount;
       }
     | {
-          status: AuthStateMap.Authenticated | AuthStateMap.HasAccountNotAuthenticated;
+          status: AuthStateMap.Authenticated | AuthStateMap.HasAccountNotAuthenticated | AuthStateMap.Authenticating;
           account: Account;
+      }
+    | {
+          status: AuthStateMap.Unknown;
       };

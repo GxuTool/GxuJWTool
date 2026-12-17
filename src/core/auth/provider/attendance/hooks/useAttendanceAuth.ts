@@ -1,12 +1,11 @@
-import {useCallback, useEffect, useRef, useState} from "react";
-import {Account, AuthStateMap} from "@/core/auth/auth.type.ts";
-import {attendanceMachine} from "@/core/auth/attendance/attendanceMachine.ts";
-import {AuthState} from "@/core/auth/createAuthCore.ts";
-import {attendanceAuthApi} from "@/core/auth/attendance/attendanceAuthApi.ts";
-import {mmkv} from "@/store/mmkv";
+import {useCallback, useRef, useState, useSyncExternalStore} from "react";
+import {AuthStateMap} from "@/core/auth/engine/auth.type.ts";
+import {attendanceAuthApi, attendanceMachine} from "@/core/auth/provider/attendance/attendanceMachine.ts";
+import {attendanceAuthStore} from "@/core/auth/store.ts";
+import {authBreaker} from "@/core/auth/engine/circuitBreaker.ts";
 
 export function useAttendanceAuth() {
-    const [authState, setAuthState] = useState<AuthState<Account>>(attendanceMachine.getState());
+    const authState = useSyncExternalStore(attendanceMachine.subscribe, attendanceMachine.getState);
     const [loading, setLoading] = useState(false);
     const inFlightRef = useRef(false);
     const [captchaUri, setCaptchaUri] = useState<string>("");
@@ -37,16 +36,8 @@ export function useAttendanceAuth() {
         }
     }, []);
 
-    useEffect(() => {
-        const unsubscribe = attendanceMachine.subscribe(setAuthState);
-        setAuthState(attendanceMachine.getState());
-        return unsubscribe;
-    }, []);
-
     const refreshState = useCallback(async () => {
-        const state = await attendanceMachine.refreshToken();
-        setAuthState(state);
-        return state;
+        return attendanceMachine.refreshToken();
     }, []);
 
     const login = useCallback(
@@ -60,27 +51,25 @@ export function useAttendanceAuth() {
             inFlightRef.current = true;
             setLoading(true);
 
-            const account = {username, password};
+            const account = {username: username.trim(), password: password.trim()};
 
             try {
                 const session = await attendanceAuthApi.login({
-                    username,
-                    password,
+                    username: account.username,
+                    password: account.password,
                     captchaCode: code,
                     ticket: challengeToken,
                 });
 
                 await attendanceMachine.saveAccount(account);
-
-                mmkv.set("attendanceSession", session);
-
+                attendanceAuthStore.setSession({...session, studentId: account.username});
                 setChallengeToken(null);
+                authBreaker.reset("attendance");
 
                 const state = attendanceMachine.setState({
                     status: AuthStateMap.Authenticated,
                     account,
                 });
-                // void attendanceApi.getMenuData().catch(() => undefined);
                 return {state, session};
             } catch (error) {
                 // 验证码 challenge 在登录尝试后不再复用。
@@ -89,7 +78,6 @@ export function useAttendanceAuth() {
                     status: AuthStateMap.HasAccountNotAuthenticated,
                     account,
                 });
-
                 throw error;
             } finally {
                 inFlightRef.current = false;
@@ -104,7 +92,6 @@ export function useAttendanceAuth() {
         loading,
         login,
         refreshState,
-        setAuthState,
         refreshCaptcha,
         captchaLoading,
         captchaUri,

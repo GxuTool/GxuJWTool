@@ -3,7 +3,7 @@ import {ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View} from
 import {useNavigation, useRoute} from "@react-navigation/native";
 import {feedbackApi} from "@/features/backend/api/feedback.ts";
 import {MyFeedbackItemVM, PublicFeedbackItemVM} from "@/features/backend/api/feedbackSchema.ts";
-import {userMgr} from "@/js/mgr/user.ts";
+import {jwAuthStore} from "@/core/auth/store.ts";
 import dayjs from "dayjs";
 import {useTheme} from "@rneui/themed";
 
@@ -20,7 +20,7 @@ export function FeedbackListScreen() {
     const [loading, setLoading] = useState(true); // 首次加载中
     const [refreshing, setRefreshing] = useState(false); // 下拉刷新中
     const [loadingMore, setLoadingMore] = useState(false); // 上拉加载中
-    const {theme}=useTheme();
+    const {theme} = useTheme();
 
     // 页码和"是否还有下一页"用 ref：它们只参与逻辑判断，不需要触发渲染
     const pageRef = useRef(1);
@@ -43,7 +43,7 @@ export function FeedbackListScreen() {
     const fetchPage = useCallback(
         async (page: number): Promise<{list: ListItem[]; hasMore: boolean}> => {
             if (!mine) return feedbackApi.getPublicList(page, PAGE_SIZE);
-            const account = await userMgr.jw.getAccount();
+            const account = jwAuthStore.getAccount();
             if (!account?.username) {
                 setNeedLogin(true);
                 return {list: [], hasMore: false};
