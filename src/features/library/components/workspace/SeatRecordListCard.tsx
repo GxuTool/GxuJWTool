@@ -1,5 +1,5 @@
 import React, {useMemo} from "react";
-import {StyleSheet, View} from "react-native";
+import {Alert, StyleSheet, View} from "react-native";
 import {Button, Text, useTheme} from "@rneui/themed";
 import {UnCard} from "@/components/un-ui";
 import {Color} from "@/shared/color.ts";
@@ -8,20 +8,34 @@ import {classifySeatRecord, type RecordStatusTone} from "../../utils/libraryHelp
 interface SeatRecordListCardProps {
     title: string;
     records: string[][];
+    cancelIds?: (string | null)[];
+    cancellingId?: string | null;
     hasMore: boolean;
     working: boolean;
     onLoadMore: () => void;
+    onCancel?: (id: string) => void;
 }
 
 export function SeatRecordListCard({
     title,
     records,
+    cancelIds,
+    cancellingId,
     hasMore,
     working,
     onLoadMore,
+    onCancel,
 }: SeatRecordListCardProps) {
     const {theme} = useTheme();
     const structured = useMemo(() => records.map(classifySeatRecord), [records]);
+    const loadingMore = working && !cancellingId;
+
+    const confirmCancel = (id: string, label: string) => {
+        Alert.alert("取消预约", `确定取消「${label}」的座位预约吗？`, [
+            {text: "再想想", style: "cancel"},
+            {text: "确定取消", style: "destructive", onPress: () => onCancel?.(id)},
+        ]);
+    };
 
     const toneColor = (tone: RecordStatusTone) => {
         switch (tone) {
@@ -49,6 +63,8 @@ export function SeatRecordListCard({
             ) : (
                 structured.map((rec, idx) => {
                     const color = toneColor(rec.tone);
+                    const cancelId = cancelIds?.[idx] ?? null;
+                    const isCancelling = Boolean(cancelId && cancellingId === cancelId);
                     return (
                         <View
                             key={`rec-${idx}`}
@@ -89,6 +105,29 @@ export function SeatRecordListCard({
                                     {line}
                                 </Text>
                             ))}
+                            {cancelId && onCancel ? (
+                                <View style={styles.recordActions}>
+                                    <Button
+                                        title={isCancelling ? "取消中…" : "取消预约"}
+                                        type="outline"
+                                        size="sm"
+                                        radius="md"
+                                        color="error"
+                                        loading={isCancelling}
+                                        disabled={working}
+                                        onPress={() => confirmCancel(cancelId, rec.title)}
+                                        buttonStyle={[
+                                            styles.cancelBtn,
+                                            {borderColor: theme.colors.error},
+                                        ]}
+                                        titleStyle={[
+                                            styles.cancelBtnTitle,
+                                            {color: theme.colors.error},
+                                        ]}
+                                        loadingProps={{color: theme.colors.error}}
+                                    />
+                                </View>
+                            ) : null}
                         </View>
                     );
                 })
@@ -96,11 +135,12 @@ export function SeatRecordListCard({
 
             {hasMore ? (
                 <Button
-                    title={working ? "加载中…" : "加载更多记录"}
+                    title={loadingMore ? "加载中…" : "加载更多记录"}
                     type="outline"
                     size="sm"
                     radius="md"
-                    loading={working}
+                    loading={loadingMore}
+                    disabled={working}
                     onPress={onLoadMore}
                 />
             ) : null}
@@ -145,5 +185,18 @@ const styles = StyleSheet.create({
     recordMeta: {
         fontSize: 12,
         lineHeight: 17,
+    },
+    recordActions: {
+        flexDirection: "row",
+        justifyContent: "flex-end",
+        marginTop: 6,
+    },
+    cancelBtn: {
+        paddingHorizontal: 12,
+        paddingVertical: 4,
+    },
+    cancelBtnTitle: {
+        fontSize: 12,
+        fontWeight: "600",
     },
 });

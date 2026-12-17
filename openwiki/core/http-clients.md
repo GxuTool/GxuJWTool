@@ -21,7 +21,9 @@ tags: [core, http, axios, infrastructure]
 
 ## `src/features/documents/api/index.ts`：OA
 
-`oaHttp` 指向 `https://oa.gxu.edu.cn/api/gxuoa`。除 `/auth/login` 外，请求会附加 `userMgr.wjxt.getToken()` 的 Bearer token；401 时使用保存的账号单次重新登录，缓存 `accessToken` 后按 `_retry` 标记重试原请求。导出的 `index` 提供 `login`、`getFileList`、`getFileDetail`、`testToken`、`searchFile`。
+`oaHttp` 指向 `https://oa.gxu.edu.cn/api/gxuoa`。除 `/auth/login` 外，请求会附加 `userMgr.wjxt.getToken()
+` 的 Bearer token；401 时使用保存的账号单次重新登录，缓存 `accessToken` 后按 `_retry` 标记重试原请求。导出的 `index` 提供 `
+login`、`getFileList`、`getFileDetail`、`checkSession`、`searchFile`。
 
 ## `src/js/be.ts`：ACM
 

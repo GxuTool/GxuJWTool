@@ -1,4 +1,4 @@
-import {useJwAccount} from "@/core/auth/Jw/hooks/useJwAccount.ts";
+import {useJwAccount} from "@/core/auth/provider/Jw/hooks/useJwAccount.ts";
 import {usePersonalCourseData} from "@/features/courseSchedule/hooks/detail/usePersonalCourseData.ts";
 import {ScheduleScope} from "@/features/courseSchedule/repo/personalSchedule.ts";
 import {useCallback, useMemo} from "react";
@@ -37,7 +37,14 @@ export const useScheduleCardData = (year: number, term: number) => {
     const scheduleQuery = usePersonalCourseData(scope);
     const examQuery = useExamInfo(scope);
     const {records, refresh: attendanceRefresh, loading: attendanceLoading} = useRecord(scope);
-    const {data: physicalData} = usePhysicalExperiment(scope);
+
+    const hasPhysicsExperiment = useMemo(
+        () => Boolean(scheduleQuery.schedule?.theoryList.some(c => c.courseName?.includes("物理实验"))),
+        [scheduleQuery.schedule],
+    );
+
+    const {data: physicalData} = usePhysicalExperiment(hasPhysicsExperiment ? scope : null);
+
     const practiceList = scheduleQuery.schedule?.practiceList;
     const attendanceItems = useMemo(() => normalizeAttendanceRecords(records, startDay), [records, startDay]);
 

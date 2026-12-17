@@ -4,9 +4,10 @@ import {Button, Input, Text, useTheme} from "@rneui/themed";
 import {useEffect, useMemo, useRef, useState} from "react";
 import {Icon} from "@/components/un-ui/Icon.tsx";
 import {Flex, UnPressable, UnText} from "@/components/un-ui";
-import {useJwAccount} from "@/core/auth/Jw/hooks/useJwAccount.ts";
-import {useJwAuth} from "@/core/auth/Jw/hooks/useJwAuth.ts";
-import {AuthState, AuthStateMap} from "@/core/auth/auth.type.ts";
+import {useJwAccount} from "@/core/auth/provider/Jw/hooks/useJwAccount.ts";
+import {useJwAuth} from "@/core/auth/provider/Jw/hooks/useJwAuth.ts";
+import {AuthStateMap} from "@/core/auth/engine/auth.type.ts";
+import type {AuthState} from "@/core/auth/engine/createAuthCore.ts";
 import {syncInfo} from "@/core/repo/userProfileServer.ts";
 import {loginJwEvent} from "@/features/feedback/api/event";
 import {FeatureCards, FeatureItem} from "@/screens/setting/account/components/FeatureCards.tsx";
@@ -18,7 +19,13 @@ function statusMeta(state: AuthState) {
         case AuthStateMap.NoAccount:
             return {label: "未配置账号", color: "#9CA3AF", bg: "#111827"};
         case AuthStateMap.HasAccountNotAuthenticated:
-            return {label: "已保存账号（未登录/已失效）", color: "#F59E0B", bg: "#111827"};
+            return {
+                label: state.reason === "transport" ? "暂时无法验证登录状态" : "已保存账号（未登录/已失效）",
+                color: "#F59E0B",
+                bg: "#111827",
+            };
+        case AuthStateMap.Authenticating:
+            return {label: "正在登录…", color: "#3B82F6", bg: "#111827"};
         case AuthStateMap.Authenticated:
             return {label: "已登录", color: "#10B981", bg: "#111827"};
         default:
@@ -50,7 +57,7 @@ const JW_FEATURES: FeatureItem[] = [
 ];
 
 export function JWAccountScreen() {
-    const {username, setUsername, password, setPassword, hydrating, saveAccount} = useJwAccount();
+    const {username, setUsername, password, setPassword, hydrating} = useJwAccount();
     const {authState, loading, result, clearResult, login} = useJwAuth();
     const {theme} = useTheme();
 
@@ -66,31 +73,28 @@ export function JWAccountScreen() {
     const pwdInputRef = useRef<TextInput>(null);
     const canSubmit = !busy && /^\d{10}$/.test(username) && password.length > 0;
 
+    const isBanned =
+        username.substring(4, 6) === "30" || username.substring(4, 6) === "39" || username.substring(4, 6) === "59";
+
     useEffect(() => {
-        if (username.length === 10 && !hasWarned) {
-            const m = username.substring(4, 6);
-            if (m === "30" || m === "39" || m === "59") {
-                setShowModal(true);
-                setHasWarned(true);
-            }
+        if (!hasWarned && isBanned) {
+            setShowModal(true);
+            setHasWarned(true);
         }
     }, [username, hasWarned]);
 
     async function handleLogin() {
         clearResult();
-        await saveAccount(username, password);
         const r = await login(username, password);
 
         // 登录成功后，记录登录事件，并把基础的用户信息写入数据库
         if (r.ok) {
             await loginJwEvent();
-            syncInfo(username).catch(err => {
+            syncInfo(username.trim()).catch(err => {
                 console.warn(err);
             });
             return;
         }
-
-        // 登录失败的情况都被login函数抛出了，不会到这里
     }
 
     return (
@@ -168,10 +172,10 @@ export function JWAccountScreen() {
                     />
                     <Button
                         onPress={handleLogin}
-                        disabled={busy}
+                        disabled={busy || isBanned}
                         loading={busy}
                         radius={"lg"}
-                        buttonStyle={{height: 40, gap: 10, marginTop: 8}}>
+                        buttonStyle={{height: 40, marginTop: 8}}>
                         登录
                     </Button>
                     <FeatureCards authState={authState} items={JW_FEATURES} />

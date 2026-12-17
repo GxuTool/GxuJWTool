@@ -1,5 +1,5 @@
 import {backendHttp} from "@/features/backend/api";
-import {ensureJwAuthenticated} from "@/core/auth/Jw/JwMachine.ts";
+import {ensureJwAuthenticated} from "@/core/auth/provider/Jw/JwMachine.ts";
 import {ApiResponse} from "@/core/type/global.ts";
 import {ScoreData} from "@/features/examScore/type";
 import {UsualScoreItem} from "@/features/examScore/hooks/useUsualScore.ts";

@@ -1,4 +1,4 @@
-import {ensureJwAuthenticated} from "@/core/auth/Jw/JwMachine.ts";
+import {ensureJwAuthenticated} from "@/core/auth/provider/Jw/JwMachine.ts";
 import type {ApiResponse, PageData} from "@/core/type/global.ts";
 import {backendHttp} from "@/features/backend/api";
 import type {SelectedCourseScope} from "@/features/selectedCourse/type";

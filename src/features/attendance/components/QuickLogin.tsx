@@ -3,8 +3,8 @@ import {NavigationProp, ParamListBase, useNavigation} from "@react-navigation/na
 import {useCallback, useEffect, useState} from "react";
 import {ActivityIndicator, StyleSheet, ToastAndroid, View} from "react-native";
 import {UnPressable} from "@/components/un-ui";
-import {useAttendanceAuth} from "@/core/auth/attendance/hooks/useAttendanceAuth.ts";
-import {useAttendanceAccount} from "@/core/auth/attendance/hooks/useAttendanceAccount.ts";
+import {useAttendanceAuth} from "@/core/auth/provider/attendance/hooks/useAttendanceAuth.ts";
+import {useAttendanceAccount} from "@/core/auth/provider/attendance/hooks/useAttendanceAccount.ts";
 
 export interface AttendanceQuickLoginProps {
     visible?: boolean;

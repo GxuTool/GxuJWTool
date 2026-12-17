@@ -1,9 +1,9 @@
 import {useCallback, useMemo, useState} from "react";
 import {EvaTeacherList} from "@/features/evaluation/types/schema/TeacherList.ts";
-import {AuthStateMap} from "@/core/auth/auth.type.ts";
+import {AuthStateMap} from "@/core/auth/engine/auth.type.ts";
 import {Alert, ToastAndroid} from "react-native";
 import {evaluationApi} from "@/features/evaluation/api";
-import {useJwAuth} from "@/core/auth/Jw/hooks/useJwAuth.ts";
+import {useJwAuth} from "@/core/auth/provider/Jw/hooks/useJwAuth.ts";
 
 /**
  * detail hook 只管"对单个教师做什么"，

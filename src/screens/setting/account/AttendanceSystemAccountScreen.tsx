@@ -1,16 +1,15 @@
-import {ActivityIndicator, ScrollView, StyleSheet, TextInput, View} from "react-native";
+import {ActivityIndicator, ScrollView, StyleSheet, View} from "react-native";
 import {SafeAreaView} from "react-native-safe-area-context";
 import {Button, Image, Input, Text, useTheme} from "@rneui/themed";
-import React, {useEffect, useMemo, useRef, useState} from "react";
+import React, {useEffect, useMemo, useState} from "react";
 import {Icon} from "@/components/un-ui/Icon.tsx";
-import {Flex, UnPressable, UnText} from "@/components/un-ui";
-import {Account, AuthStateMap} from "@/core/auth/auth.type.ts";
-import {AuthState} from "@/core/auth/createAuthCore.ts";
+import {UnPressable} from "@/components/un-ui";
+import {Account, AuthStateMap} from "@/core/auth/engine/auth.type.ts";
+import {AuthState} from "@/core/auth/engine/createAuthCore.ts";
 import {useWebView} from "@/hooks/app.ts";
-import {useAttendanceAuth} from "@/core/auth/attendance/hooks/useAttendanceAuth.ts";
-import {useAttendanceAccount} from "@/core/auth/attendance/hooks/useAttendanceAccount.ts";
-import {UnGridInput} from "@/components/un-ui/UnGripInput.tsx";
-import  {FeatureCards, FeatureItem} from "@/screens/setting/account/components/FeatureCards.tsx";
+import {useAttendanceAuth} from "@/core/auth/provider/attendance/hooks/useAttendanceAuth.ts";
+import {useAttendanceAccount} from "@/core/auth/provider/attendance/hooks/useAttendanceAccount.ts";
+import {FeatureCards, FeatureItem} from "@/screens/setting/account/components/FeatureCards.tsx";
 import {Color} from "@/shared/color.ts";
 
 function statusMeta(state: AuthState<Account>) {
@@ -18,7 +17,17 @@ function statusMeta(state: AuthState<Account>) {
         case AuthStateMap.NoAccount:
             return {label: "未配置账号", color: "#9CA3AF"};
         case AuthStateMap.HasAccountNotAuthenticated:
-            return {label: "已保存账号（未登录/已失效）", color: "#F59E0B"};
+            return {
+                label:
+                    state.reason === "transport"
+                        ? "暂时无法验证登录状态"
+                        : state.reason === "captcha"
+                          ? "验证码自动识别失败，请手动登录"
+                          : "已保存账号（未登录/已失效）",
+                color: "#F59E0B",
+            };
+        case AuthStateMap.Authenticating:
+            return {label: "正在登录…", color: "#3B82F6"};
         case AuthStateMap.Authenticated:
             return {label: "已登录", color: "#10B981"};
         default:
@@ -53,7 +62,7 @@ export function AttendanceSystemAccountScreen() {
     const {openInWeb} = useWebView();
     const {theme} = useTheme();
 
-    const {username, password, setPassword, hydrating, saveAccount} = useAttendanceAccount();
+    const {username, password, setPassword, hydrating} = useAttendanceAccount();
     const {authState, loading, login, refreshCaptcha, captchaUri, captchaLoading, captchaCode, setCaptchaCode} =
         useAttendanceAuth();
 
@@ -71,7 +80,9 @@ export function AttendanceSystemAccountScreen() {
         (async () => {
             try {
                 await refreshCaptcha();
-            } catch (e) {}
+            } catch (e) {
+                console.warn(e);
+            }
         })();
     }, []);
 
@@ -104,7 +115,6 @@ export function AttendanceSystemAccountScreen() {
                 kind: "success",
                 title: "登录成功",
             });
-            await saveAccount(u, p);
         } catch (error: any) {
             setResult({
                 kind: "error",
@@ -115,8 +125,6 @@ export function AttendanceSystemAccountScreen() {
             await refreshCaptcha();
         }
     }
-
-    const pwdInputRef = useRef<TextInput>(null);
 
     return (
         <SafeAreaView style={styles.container} edges={["bottom"]}>

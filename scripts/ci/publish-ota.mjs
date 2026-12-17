@@ -160,7 +160,7 @@ async function main() {
         }
         if (!uploadKey) throw new Error("缺少待上传 bundle 对象路径");
         await putObject({
-            key: uploadKey,
+            key: bundleKey(appVersionCode, item.versionCode),
             body: bundle,
             contentType: "application/octet-stream",
             cacheControl: "public, max-age=31536000, immutable",

@@ -1,5 +1,5 @@
 import {http, objectToFormUrlEncoded} from "@/core/http.ts";
-import {ensureJwAuthenticated} from "@/core/auth/Jw/JwMachine.ts";
+import {ensureJwAuthenticated} from "@/core/auth/provider/Jw/JwMachine.ts";
 import {backendHttp} from "@/features/backend/api";
 import {EvaTeacherList, EvaTeacherListRes, TeacherListRes} from "@/features/evaluation/types/schema/TeacherList.ts";
 

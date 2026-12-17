@@ -1,5 +1,5 @@
 import type {Reschedule} from "gxu-tool-adapters/jw";
-import {ensureJwAuthenticated} from "@/core/auth/Jw/JwMachine.ts";
+import {ensureJwAuthenticated} from "@/core/auth/provider/Jw/JwMachine.ts";
 import {backendHttp} from "@/features/backend/api";
 
 /** 按教学班 ID 查询后端已解析的调课记录。 */

@@ -10,7 +10,7 @@ import {Icon, UnJsonEditor, UnPressable, UnText} from "@/components/un-ui";
 import {useUserConfig} from "@/hooks/useUserConfig.ts";
 import {Color} from "@/shared/color.ts";
 import {usePhysicalExperiment} from "@/features/courseSchedule/hooks/detail/usePhysicalExperiment.ts";
-import {useJwAccount} from "@/core/auth/Jw/hooks/useJwAccount.ts";
+import {useJwAccount} from "@/core/auth/provider/Jw/hooks/useJwAccount.ts";
 import {ScheduleScope} from "@/features/courseSchedule/repo/personalSchedule.ts";
 import {useStartDay} from "@/features/courseSchedule/hooks/detail/useStartDay.ts";
 import {PhyExpCard} from "@/features/physicsExperiment/component/PhyExpCard.tsx";
