@@ -7,7 +7,7 @@ import {Icon, UnCard, UnPressable} from "@/components/un-ui";
 import {Color} from "@/shared/color.ts";
 import {libraryCatalogApi} from "../api/catalogApi.ts";
 import {libraryErrorMessage} from "../api/client.ts";
-import type {LiveSeatStatus} from "../api/types.ts";
+import type {SeatAreasResponse} from "../api/types.ts";
 import {useSeatSessionStore} from "../store/useSeatSessionStore.ts";
 import {formatClockTime, seatOccupancySummary} from "../utils/libraryHelpers.ts";
 
@@ -16,7 +16,7 @@ export function LibraryHomeScreen() {
     const {theme} = useTheme();
     const isLoggedIn = useSeatSessionStore(s => Boolean(s.session));
 
-    const [seatStatus, setSeatStatus] = useState<LiveSeatStatus | null>(null);
+    const [seatStatus, setSeatStatus] = useState<SeatAreasResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
@@ -24,7 +24,7 @@ export function LibraryHomeScreen() {
     const loadSeatStatus = useCallback(async (signal?: AbortSignal) => {
         setError("");
         try {
-            const data = await libraryCatalogApi.getSeats(signal);
+            const data = await libraryCatalogApi.getSeatAreas(signal);
             setSeatStatus(data);
         } catch (err) {
             if (axios.isCancel(err)) return;
@@ -167,7 +167,7 @@ export function LibraryHomeScreen() {
                                     <Text style={[styles.heroLabel, {color: theme.colors.grey2}]}>当前可用</Text>
                                     <View style={styles.heroValueRow}>
                                         <Text style={[styles.heroValue, {color: theme.colors.primary}]}>
-                                            {seatStatus.available}
+                                            {seatStatus.available ?? "—"}
                                         </Text>
                                         <Text style={[styles.heroUnit, {color: theme.colors.grey2}]}>座</Text>
                                     </View>
@@ -197,7 +197,7 @@ export function LibraryHomeScreen() {
                             ) : null}
 
                             <Text style={[styles.subStatsText, {color: theme.colors.grey2}]}>
-                                已使用 {seatStatus.inUse} · 未签到 {seatStatus.awaitingCheckIn}
+                                已使用 {seatStatus.inUse ?? "—"} · 分区 {seatStatus.roomCount}
                             </Text>
                         </View>
                     ) : null}
