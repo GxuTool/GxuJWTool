@@ -380,15 +380,6 @@ export function ToolboxStack() {
                 options={{title: "书目详情", headerRight: () => null}}
             />
             <Stack.Screen
-                name="LibraryRanking"
-                component={lazy(() =>
-                    import("@/features/library/screens/LibraryRankingScreen.tsx").then(m => ({
-                        default: m.LibraryRankingScreen,
-                    })),
-                )}
-                options={{title: "借阅排行榜", headerRight: () => null}}
-            />
-            <Stack.Screen
                 name="LibrarySeats"
                 component={lazy(() =>
                     import("@/features/library/screens/LibrarySeatsScreen.tsx").then(m => ({

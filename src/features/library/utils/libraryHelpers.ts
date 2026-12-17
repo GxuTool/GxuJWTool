@@ -57,7 +57,7 @@ export function seatOccupancySummary(
     }
     const total = available + inUse;
     if (total === 0) {
-        return {total: 0, ratePercent: 0, freePercent: 0, tone: "full"};
+        return {total: 0, ratePercent: null, freePercent: null, tone: "unknown"};
     }
     const ratePercent = Math.round((inUse / total) * 100);
     const freePercent = 100 - ratePercent;
