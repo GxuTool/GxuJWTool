@@ -1,4 +1,4 @@
-import React, {useCallback, useState} from "react";
+import React, {useCallback, useEffect, useState} from "react";
 import {ScrollView, StyleSheet, View} from "react-native";
 import {Text, useTheme} from "@rneui/themed";
 import {useRoute} from "@react-navigation/native";
@@ -26,6 +26,16 @@ export function LibrarySeatsScreen() {
         route.params?.tab === "booking" ? "booking" : "areas",
     );
     const [expiredNotice, setExpiredNotice] = useState("");
+    const [loginRequested, setLoginRequested] = useState(route.params?.showLogin === true);
+
+    useEffect(() => {
+        if (route.params?.tab === "areas") {
+            setActiveTab("areas");
+        } else if (route.params?.tab === "booking" || route.params?.showLogin === true) {
+            setActiveTab("booking");
+        }
+        setLoginRequested(route.params?.showLogin === true);
+    }, [route.params?.showLogin, route.params?.tab]);
 
     const handleSessionExpired = useCallback(() => {
         clearSession();
@@ -36,6 +46,12 @@ export function LibrarySeatsScreen() {
         clearSession();
         setExpiredNotice("");
     }, [clearSession]);
+
+    /** 登录成功后收起强制登录表单，恢复显示馆方座位工作台。 */
+    const handleSignedIn = useCallback(() => {
+        setExpiredNotice("");
+        setLoginRequested(false);
+    }, []);
 
     return (
         <View style={styles.root}>
@@ -70,14 +86,14 @@ export function LibrarySeatsScreen() {
                 <SeatAreasPanel onQuickBook={() => setActiveTab("booking")} />
             ) : (
                 <ScrollView contentContainerStyle={styles.bookingContainer}>
-                    {session ? (
+                    {session && !loginRequested ? (
                         <SeatWorkspacePanel
                             session={session}
                             onSessionExpired={handleSessionExpired}
                             onSignedOut={handleSignedOut}
                         />
                     ) : (
-                        <SeatLoginPanel notice={expiredNotice} />
+                        <SeatLoginPanel notice={expiredNotice} onSignedIn={handleSignedIn} />
                     )}
                 </ScrollView>
             )}

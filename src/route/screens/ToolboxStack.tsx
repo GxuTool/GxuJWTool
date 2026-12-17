@@ -2,7 +2,8 @@ import React, {lazy, useMemo} from "react";
 import {createNativeStackNavigator, type NativeStackNavigationProp} from "@react-navigation/native-stack";
 import type {ParamListBase} from "@react-navigation/native";
 import {Color} from "@/shared/color.ts";
-import {Button, useTheme} from "@rneui/themed";
+import {Button, Text, useTheme} from "@rneui/themed";
+import {Icon, UnPressable} from "@/components/un-ui";
 import {useWebView} from "@/hooks/app.ts";
 import {useUserConfig} from "@/hooks/useUserConfig.ts";
 import {todoDetailSurface, todoToneSwatches} from "@/features/todoList/theme/todoDetailPalette";
@@ -37,7 +38,7 @@ export function ToolboxStack() {
     const detailSurface = useMemo(() => todoDetailSurface(primary, todoToneSwatches(primary)[0]), [primary]);
     const {store} = useUserConfig();
     const bgOpacity = store(s => s.theme.bgOpacity);
-    const {openInJw} = useWebView();
+    const {openInJw, openInWeb} = useWebView();
     const headerRightEle = () => {
         return (
             <Button
@@ -48,6 +49,29 @@ export function ToolboxStack() {
                 }}>
                 打开教务
             </Button>
+        );
+    };
+    const libraryHeaderRightEle = () => {
+        return (
+            <UnPressable
+                testID="library-opac-link"
+                accessibilityRole="link"
+                style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 3,
+                    paddingHorizontal: 4,
+                    paddingVertical: 6,
+                    marginRight: 4,
+                }}
+                onPress={() => openInWeb("广西大学图书馆 OPAC", {uri: "https://opac.gxu.edu.cn"})}>
+                <Icon name="open-in-new" size={13} color={theme.colors.primary} />
+                <Text
+                    style={{fontSize: 14, fontWeight: "600", color: theme.colors.primary}}
+                    numberOfLines={1}>
+                    打开图书馆OPAC原站
+                </Text>
+            </UnPressable>
         );
     };
     return (
@@ -359,7 +383,7 @@ export function ToolboxStack() {
                         default: m.LibraryHomeScreen,
                     })),
                 )}
-                options={{title: "图书馆", headerRight: () => null}}
+                options={{title: "图书馆", headerRight: libraryHeaderRightEle}}
             />
             <Stack.Screen
                 name="LibrarySearch"

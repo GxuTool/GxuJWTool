@@ -5,16 +5,16 @@ import {useNavigation} from "@react-navigation/native";
 import axios from "axios";
 import {Icon, UnCard, UnPressable} from "@/components/un-ui";
 import {Color} from "@/shared/color.ts";
-import {useWebView} from "@/hooks/app.ts";
 import {libraryCatalogApi} from "../api/catalogApi.ts";
 import {libraryErrorMessage} from "../api/client.ts";
 import type {LiveSeatStatus} from "../api/types.ts";
+import {useSeatSessionStore} from "../store/useSeatSessionStore.ts";
 import {formatClockTime, seatOccupancySummary} from "../utils/libraryHelpers.ts";
 
 export function LibraryHomeScreen() {
     const navigation = useNavigation<any>();
     const {theme} = useTheme();
-    const {openInWeb} = useWebView();
+    const isLoggedIn = useSeatSessionStore(s => Boolean(s.session));
 
     const [seatStatus, setSeatStatus] = useState<LiveSeatStatus | null>(null);
     const [loading, setLoading] = useState(true);
@@ -50,6 +50,7 @@ export function LibraryHomeScreen() {
         seatStatus?.inUse ?? null,
     );
     const updatedAt = formatClockTime(seatStatus?.checkedAt);
+    const avatarColor = isLoggedIn ? theme.colors.primary : theme.colors.grey2;
 
     const progressColor =
         occupancy.tone === "full"
@@ -71,30 +72,55 @@ export function LibraryHomeScreen() {
         <ScrollView
             contentContainerStyle={styles.container}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-            <UnPressable onPress={() => navigation.navigate("LibrarySearch", {autoFocus: true})}>
-                <UnCard style={styles.searchCard}>
-                    <View
-                        style={[
-                            styles.searchBar,
-                            {
-                                borderColor: Color(theme.colors.grey3).setAlpha(0.45).rgbaString,
-                                backgroundColor: Color(theme.colors.background).setAlpha(0.75).rgbaString,
-                            },
-                        ]}>
-                        <Icon name="magnify" size={18} color={theme.colors.grey2} />
-                        <Text style={[styles.searchPlaceholder, {color: theme.colors.grey2}]} numberOfLines={1}>
-                            搜索书名、作者或 ISBN
-                        </Text>
+            <UnCard style={styles.searchCard}>
+                <View style={styles.searchRow}>
+                    <UnPressable
+                        style={styles.searchTrigger}
+                        onPress={() => navigation.navigate("LibrarySearch", {autoFocus: true})}>
                         <View
                             style={[
-                                styles.searchTag,
-                                {backgroundColor: Color(theme.colors.primary).setAlpha(0.12).rgbaString},
+                                styles.searchBar,
+                                {
+                                    borderColor: Color(theme.colors.grey3).setAlpha(0.45).rgbaString,
+                                    backgroundColor: Color(theme.colors.background).setAlpha(0.75).rgbaString,
+                                },
                             ]}>
-                            <Text style={[styles.searchTagText, {color: theme.colors.primary}]}>馆藏检索</Text>
+                            <Icon name="magnify" size={18} color={theme.colors.grey2} />
+                            <Text
+                                style={[styles.searchPlaceholder, {color: theme.colors.grey2}]}
+                                numberOfLines={1}>
+                                搜索书名、作者或 ISBN
+                            </Text>
+                            <View
+                                style={[
+                                    styles.searchTag,
+                                    {
+                                        backgroundColor: Color(theme.colors.primary).setAlpha(0.12).rgbaString,
+                                    },
+                                ]}>
+                                <Text style={[styles.searchTagText, {color: theme.colors.primary}]}>
+                                    馆藏检索
+                                </Text>
+                            </View>
                         </View>
-                    </View>
-                </UnCard>
-            </UnPressable>
+                    </UnPressable>
+                    <UnPressable
+                        accessibilityRole="button"
+                        accessibilityLabel="登录图书馆"
+                        style={[
+                            styles.loginAvatar,
+                            {
+                                borderColor: Color(avatarColor).setAlpha(0.28).rgbaString,
+                                backgroundColor: Color(avatarColor).setAlpha(0.12).rgbaString,
+                            },
+                        ]}
+                        onPress={() =>
+                            navigation.navigate("LibrarySeats", {tab: "booking", showLogin: true})
+                        }>
+                        <Icon name="account-outline" size={22} color={avatarColor} />
+                    </UnPressable>
+                </View>
+            </UnCard>
 
             <UnCard style={styles.card}>
                 <UnPressable
@@ -215,20 +241,6 @@ export function LibraryHomeScreen() {
                 <Text style={[styles.footerNote, {color: theme.colors.grey2}]}>
                     {"馆藏书目来自广西大学图书馆 OPAC\n座位余位实时对接馆方系统"}
                 </Text>
-                <UnPressable
-                    style={[
-                        styles.opacButton,
-                        {
-                            backgroundColor: Color(theme.colors.primary).setAlpha(0.1).rgbaString,
-                            borderColor: Color(theme.colors.primary).setAlpha(0.28).rgbaString,
-                        },
-                    ]}
-                    onPress={() => openInWeb("广西大学图书馆 OPAC", {uri: "https://opac.gxu.edu.cn"})}>
-                    <Icon name="open-in-new" size={14} color={theme.colors.primary} />
-                    <Text style={[styles.opacButtonText, {color: theme.colors.primary}]}>
-                        打开图书馆 OPAC 原站
-                    </Text>
-                </UnPressable>
             </View>
         </ScrollView>
     );
@@ -243,27 +255,43 @@ const styles = StyleSheet.create({
         borderRadius: 14,
         padding: 12,
     },
+    searchRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+    },
+    searchTrigger: {
+        flex: 1,
+    },
     searchBar: {
         flexDirection: "row",
         alignItems: "center",
         borderWidth: 1,
         borderRadius: 10,
-        paddingHorizontal: 10,
+        paddingHorizontal: 8,
         height: 42,
-        gap: 8,
+        gap: 6,
     },
     searchPlaceholder: {
         flex: 1,
         fontSize: 14,
     },
     searchTag: {
-        paddingHorizontal: 9,
+        paddingHorizontal: 8,
         paddingVertical: 4,
         borderRadius: 999,
     },
     searchTagText: {
         fontSize: 12,
         fontWeight: "600",
+    },
+    loginAvatar: {
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        borderWidth: StyleSheet.hairlineWidth,
+        alignItems: "center",
+        justifyContent: "center",
     },
     card: {
         borderRadius: 14,
@@ -372,23 +400,9 @@ const styles = StyleSheet.create({
         alignItems: "flex-start",
         paddingHorizontal: 6,
         paddingTop: 4,
-        gap: 10,
     },
     footerNote: {
         fontSize: 12,
         lineHeight: 20,
-    },
-    opacButton: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-        paddingHorizontal: 12,
-        paddingVertical: 7,
-        borderRadius: 999,
-        borderWidth: StyleSheet.hairlineWidth,
-    },
-    opacButtonText: {
-        fontSize: 13,
-        fontWeight: "600",
     },
 });
