@@ -1,5 +1,5 @@
 import {http} from "@/core/http.ts";
-import {userMgr} from "@/js/mgr/user.ts";
+import {jwAuthStore} from "@/core/auth/store.ts";
 import {apkVersionName} from "@/core/appInfo.ts";
 
 export const loginJwEvent = async () => {
@@ -11,8 +11,7 @@ export const openAppEvent = async () => {
 };
 
 export const submitEvent = async (eventName: string, feature: string) => {
-    //TODO: 获取学号信息
-    const account = await userMgr.jw.getAccount();
+    const account = jwAuthStore.getAccount();
     const userId = account?.username || "0";
     const appVersion = apkVersionName;
     // TODO: 预留 OTA 版本，后端支持后追加 otaVersion: getCurrentOTAVersionCode()

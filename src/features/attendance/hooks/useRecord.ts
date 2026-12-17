@@ -2,7 +2,7 @@ import {useEffect, useState} from "react";
 import {useStartDay} from "@/features/courseSchedule/hooks/detail/useStartDay.ts";
 import {attendanceApi} from "@/features/attendance/api";
 import {RecordPage} from "@gxutool/adapters/attendance";
-import {useAttendanceAuth} from "@/core/auth/attendance/hooks/useAttendanceAuth.ts";
+import {useAttendanceAuth} from "@/core/auth/provider/attendance/hooks/useAttendanceAuth.ts";
 
 export function useRecord(selectedTerm: {year: number; term: number} | null) {
     // Hook 内部自己调 useStartDay，默认拿当前学期。

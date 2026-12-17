@@ -51,12 +51,11 @@ export async function createOrUpdateOtaRelease({
               },
           });
 
-    const projectUrl = process.env.CI_PROJECT_URL?.replace(/\/+$/, "");
     console.log(`[Release] ${existing ? "已更新" : "已创建"} ${tagName}`);
     return {
         tagName,
         release,
-        webUrl: projectUrl ? `${projectUrl}/-/releases/${encodedTag}` : null,
+        webUrl: release?._links?.self ?? existing?._links?.self ?? null,
     };
 }
 

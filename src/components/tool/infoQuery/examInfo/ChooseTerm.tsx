@@ -1,7 +1,7 @@
 import {ScrollView, StyleSheet, Text, TouchableOpacity, View} from "react-native";
 import {useEffect, useMemo, useRef, useState} from "react";
 import {useTheme} from "@rneui/themed";
-import {useJwAccount} from "@/core/auth/Jw/hooks/useJwAccount.ts";
+import {useJwAccount} from "@/core/auth/provider/Jw/hooks/useJwAccount.ts";
 import {useStartDay} from "@/features/courseSchedule/hooks/detail/useStartDay.ts";
 import {prevTerm} from "@/features/courseSchedule/utils/prevTerm.ts";
 import {userProfileRepo} from "@/core/repo/userProfileRepo.ts";

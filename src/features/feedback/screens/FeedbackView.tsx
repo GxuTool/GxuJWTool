@@ -3,7 +3,7 @@ import {Button, Platform, ScrollView, Text, ToastAndroid, View} from "react-nati
 import {FormProvider, useForm} from "react-hook-form";
 import {useNavigation} from "@react-navigation/native";
 import * as FormItem from "@/features/feedback/components/formItem";
-import {userMgr} from "@/js/mgr/user.ts";
+import {jwAuthStore} from "@/core/auth/store.ts";
 import {apkVersionName} from "@/core/appInfo.ts";
 import {feedbackApi} from "@/features/backend/api/feedback.ts";
 
@@ -43,7 +43,7 @@ export function FeedbackView() {
 
     const onSubmit = async (data: FeedbackForm) => {
         if (submitting) return;
-        const account = await userMgr.jw.getAccount();
+        const account = jwAuthStore.getAccount();
         if (!account?.username) {
             ToastAndroid.show("请先前往设置登录教务账号", ToastAndroid.SHORT);
             return;
