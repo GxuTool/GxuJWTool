@@ -1,5 +1,5 @@
 import {Divider, Text, useTheme} from "@rneui/themed";
-import {ActivityIndicator, StyleSheet, View} from "react-native";
+import {StyleSheet, View} from "react-native";
 import React, {useEffect, useMemo, useState} from "react";
 import Flex from "@/components/un-ui/Flex.tsx";
 import {Icon} from "@/components/un-ui/Icon.tsx";
@@ -27,6 +27,7 @@ import {useShift} from "../hooks/detail/useShift";
 import {timelineEvents} from "../utils/timelineEvents";
 import {SolarTermBadge} from "./SolarTerms/SolarTermBadge";
 import {AuthState} from "@/core/auth/engine/auth.type.ts";
+import {AuthStatePoints} from "@/features/courseSchedule/components/AuthStatePoints.tsx";
 
 // 菜单的类型
 export type SheetState =
@@ -174,23 +175,11 @@ export function ScheduleCard() {
             <Flex justify="space-between" style={style.cardTitle}>
                 <Flex direction="row" align="center" gap={8}>
                     <Text h4>日程表</Text>
-                    <UnPressable
+                    <AuthStatePoints
                         onPress={function () {
                             return setSheet({type: "menu"});
                         }}
-                        style={{flexDirection: "row", alignItems: "center", gap: 8}}>
-                        {/*TODO: 在 AuthStateMap（或编排器状态）里区分一个 Authenticating（正在自动登录中） 状态； 首页图标按 3*/}
-                        {/*TODO: 种视觉态渲染： Authenticated → 绿色连接图标 Authenticating（开屏自动登录中）→*/}
-                        {/*TODO: 灰色/主题色平静图标（或微弱转圈），不报警 NoAccount /*/}
-                        {/*TODO: HasAccountNotAuthenticated（确认没号、或登录失败/熔断）→ 红色断开图标*/}
-                        {[JWAuthState, unifiedAuthState, attendanceAuthState].map((i, idx) => {
-                            const visual = getAuthVisual(i?.status, theme);
-                            if (visual.spinning) {
-                                return <ActivityIndicator key={idx} size={20} color={visual.color} />;
-                            }
-                            return <Icon key={idx} name={visual.iconName} size={24} color={visual.color} />;
-                        })}
-                    </UnPressable>
+                    />
                     <SolarTermBadge />
                 </Flex>
                 <Flex gap={15} justify="flex-end">

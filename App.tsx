@@ -5,6 +5,7 @@ import {Root} from "./src/screens/Root.tsx";
 import {useColorScheme} from "react-native";
 import {SafeAreaProvider} from "react-native-safe-area-context";
 import {bootstrapApp} from "@/core/bootstrap";
+import {AppThemeProvider} from "@/core/theme/ThemeContext.tsx";
 
 function App(): React.JSX.Element {
     const colorScheme = useColorScheme();
@@ -23,9 +24,11 @@ function App(): React.JSX.Element {
 
     return (
         <ThemeProvider theme={currentTheme}>
-            <SafeAreaProvider>
-                <Root />
-            </SafeAreaProvider>
+            <AppThemeProvider>
+                <SafeAreaProvider>
+                    <Root />
+                </SafeAreaProvider>
+            </AppThemeProvider>
         </ThemeProvider>
     );
 }

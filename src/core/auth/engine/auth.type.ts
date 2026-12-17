@@ -16,6 +16,7 @@ export type AuthState =
           status: AuthStateMap.NoAccount;
       }
     | {
+          reason?: string;
           status: AuthStateMap.Authenticated | AuthStateMap.HasAccountNotAuthenticated | AuthStateMap.Authenticating;
           account: Account;
       }
