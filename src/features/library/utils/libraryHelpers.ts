@@ -6,7 +6,6 @@ export const WORKSPACE_VIEW_TABS: {value: SeatView; label: string}[] = [
     {value: "map", label: "布局选座"},
     {value: "favorites", label: "常用座位"},
     {value: "reservations", label: "我的预约"},
-    {value: "violations", label: "违约记录"},
 ];
 
 export const WORKSPACE_FILTER_LABELS: Record<string, string> = {
@@ -44,7 +43,7 @@ export interface HoldingStatusMeta {
     tone: "available" | "busy" | "info";
 }
 
-export type RecordStatusTone = "active" | "success" | "warn" | "error" | "muted";
+export type RecordStatusTone = "active" | "success" | "warn" | "muted";
 
 export interface ClassifiedSeatRecord {
     title: string;
@@ -94,7 +93,6 @@ export function holdingStatusMeta(rawStatus: string): HoldingStatusMeta {
 }
 
 const RECORD_STATUS_RULES: {pattern: RegExp; tone: RecordStatusTone}[] = [
-    {pattern: /违约|逾期|超时|未签到|黑名单/, tone: "error"},
     {pattern: /已取消|取消预约|无效|已关闭/, tone: "muted"},
     {pattern: /生效中|使用中|已签到|监督中|暂离/, tone: "active"},
     {pattern: /已预约|预约成功|待签到/, tone: "success"},

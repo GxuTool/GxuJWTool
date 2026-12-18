@@ -1,5 +1,5 @@
 import React from "react";
-import {ScrollView, StyleSheet, View} from "react-native";
+import {StyleSheet, View} from "react-native";
 import {Button, Text, useTheme} from "@rneui/themed";
 import {Icon, UnCard, UnPressable} from "@/components/un-ui";
 import {Color} from "@/shared/color.ts";
@@ -57,10 +57,7 @@ export function SeatWorkspacePanel({
             </View>
 
             <View style={styles.viewTabsWrap}>
-                <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.viewTabRow}>
+                <View style={styles.viewTabRow}>
                     {WORKSPACE_VIEW_TABS.map(tab => {
                         const active = ws.view === tab.value;
                         return (
@@ -95,7 +92,7 @@ export function SeatWorkspacePanel({
                             </UnPressable>
                         );
                     })}
-                </ScrollView>
+                </View>
             </View>
 
             {ws.notice.text ? (
@@ -198,14 +195,14 @@ export function SeatWorkspacePanel({
 
                     {ws.isRecords ? (
                         <SeatRecordListCard
-                            title={ws.view === "reservations" ? "我的预约" : "违约记录"}
+                            title="我的预约"
                             records={ws.records.items}
-                            cancelIds={ws.view === "reservations" ? ws.records.cancelIds : undefined}
+                            cancelIds={ws.records.cancelIds}
                             cancellingId={ws.records.cancellingId}
                             hasMore={ws.records.hasMore}
                             working={ws.working}
                             onLoadMore={ws.records.loadMore}
-                            onCancel={ws.view === "reservations" ? ws.records.cancel : undefined}
+                            onCancel={ws.records.cancel}
                         />
                     ) : null}
                 </>
@@ -264,23 +261,25 @@ const styles = StyleSheet.create({
         borderBottomColor: LIBRARY_COLORS.divider,
     },
     viewTabRow: {
-        gap: 18,
+        flexDirection: "row",
         paddingHorizontal: 2,
     },
     viewTab: {
-        minWidth: 40,
+        flex: 1,
+        minHeight: 44,
         alignItems: "center",
-        gap: 5,
-        paddingTop: 6,
+        justifyContent: "flex-end",
+        gap: 6,
+        paddingTop: 10,
     },
     viewTabLabel: {
-        fontSize: 13.5,
+        fontSize: 15,
         fontWeight: "600",
     },
     viewTabIndicator: {
-        width: 20,
-        height: 2,
-        borderRadius: 2,
+        width: 26,
+        height: 2.5,
+        borderRadius: 3,
     },
     bannerCard: {
         borderRadius: 12,
