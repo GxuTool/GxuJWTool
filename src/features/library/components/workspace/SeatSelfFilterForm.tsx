@@ -8,16 +8,17 @@ import {LIBRARY_COLORS, WORKSPACE_FILTER_LABELS} from "../../utils/libraryHelper
 import {SeatOptionChip} from "./SeatOptionChip.tsx";
 
 interface SeatSelfFilterFormProps {
+    mode: "self" | "map";
     filtersConfig: Record<string, SeatChoice[]>;
     values: Record<string, string>;
-    seatNumber: string;
+    seatNumber?: string;
     working: boolean;
     onSelectFilter: (key: string, value: string) => void;
-    onSeatNumberChange: (value: string) => void;
+    onSeatNumberChange?: (value: string) => void;
     onSearch: () => void;
 }
 
-type DropdownFilterKey = "onDate" | "building" | "room" | "startMin" | "endMin";
+type DropdownFilterKey = "onDate" | "building" | "room" | "floor" | "startMin" | "endMin";
 type ToggleFilterKey = "power" | "window";
 
 interface FilterDropdownFieldProps {
@@ -95,27 +96,30 @@ function FilterDropdownField({label, valueLabel, empty, onPress}: FilterDropdown
 }
 
 /**
- * 自选座位专属多条件筛选表单。
- * 作用：按四行排布日期快捷、下拉条件与电源/靠窗标签，并在底部统一查询。
- * 注意：仅在 self 视图使用；布局选座和常用座位仍使用横向 Chip 的 SeatFilterCard。
+ * 座位预约条件表单。
+ * 作用：自选座位展示完整条件；布局选座复用同一视觉和日期/场馆逻辑，只保留日期、场馆、楼层。
+ * 注意：其他页签不要扩展此组件，避免把不同业务流程塞进同一份表单。
  */
 export function SeatSelfFilterForm({
+    mode,
     filtersConfig,
     values,
-    seatNumber,
+    seatNumber = "",
     working,
     onSelectFilter,
     onSeatNumberChange,
     onSearch,
 }: SeatSelfFilterFormProps) {
     const {theme} = useTheme();
+    const isSelf = mode === "self";
+    const secondaryKey: DropdownFilterKey = isSelf ? "room" : "floor";
     const [activeKey, setActiveKey] = useState<DropdownFilterKey | null>(null);
     const [sheetKey, setSheetKey] = useState<DropdownFilterKey>("onDate");
 
     const activeLabel = WORKSPACE_FILTER_LABELS[sheetKey] ?? sheetKey;
     const activeOptions = filtersConfig[sheetKey] ?? [];
     const activeValue = values[sheetKey] ?? "";
-    const emptyOptionText = sheetKey === "room" && !values.building ? "请先选择场馆" : "暂无可选项";
+    const emptyOptionText = sheetKey === secondaryKey && !values.building ? "请先选择场馆" : "暂无可选项";
     const today = dayjs();
     const quickDates = [
         {
@@ -140,7 +144,7 @@ export function SeatSelfFilterForm({
     };
     const dateValue = dropdownValue("onDate");
     const buildingValue = dropdownValue("building");
-    const roomValue = dropdownValue("room");
+    const secondaryValue = dropdownValue(secondaryKey);
     const startValue = dropdownValue("startMin");
     const endValue = dropdownValue("endMin");
 
@@ -195,46 +199,64 @@ export function SeatSelfFilterForm({
 
                     <View style={styles.twoColumnRow}>
                         <FilterDropdownField label="场馆" {...buildingValue} onPress={() => openOptions("building")} />
-                        <FilterDropdownField label="房间" {...roomValue} onPress={() => openOptions("room")} />
-                    </View>
-
-                    <View style={styles.twoColumnRow}>
-                        <FilterDropdownField label="开始时间" {...startValue} onPress={() => openOptions("startMin")} />
-                        <FilterDropdownField label="结束时间" {...endValue} onPress={() => openOptions("endMin")} />
-                    </View>
-
-                    <View style={styles.toggleRow}>
-                        <SeatOptionChip
-                            label="电源"
-                            active={Boolean(values.power)}
-                            disabled={!values.power && !powerValue}
-                            onPress={() => toggleTag("power", powerValue)}
-                        />
-                        <SeatOptionChip
-                            label="靠窗"
-                            active={Boolean(values.window)}
-                            disabled={!values.window && !windowValue}
-                            onPress={() => toggleTag("window", windowValue)}
+                        <FilterDropdownField
+                            label={isSelf ? "房间" : "楼层"}
+                            {...secondaryValue}
+                            onPress={() => openOptions(secondaryKey)}
                         />
                     </View>
+
+                    {isSelf ? (
+                        <>
+                            <View style={styles.twoColumnRow}>
+                                <FilterDropdownField
+                                    label="开始时间"
+                                    {...startValue}
+                                    onPress={() => openOptions("startMin")}
+                                />
+                                <FilterDropdownField
+                                    label="结束时间"
+                                    {...endValue}
+                                    onPress={() => openOptions("endMin")}
+                                />
+                            </View>
+
+                            <View style={styles.toggleRow}>
+                                <SeatOptionChip
+                                    label="电源"
+                                    active={Boolean(values.power)}
+                                    disabled={!values.power && !powerValue}
+                                    onPress={() => toggleTag("power", powerValue)}
+                                />
+                                <SeatOptionChip
+                                    label="靠窗"
+                                    active={Boolean(values.window)}
+                                    disabled={!values.window && !windowValue}
+                                    onPress={() => toggleTag("window", windowValue)}
+                                />
+                            </View>
+                        </>
+                    ) : null}
                 </View>
 
-                <View style={[styles.inlineInput, {backgroundColor: LIBRARY_COLORS.inputBackground}]}>
-                    <Text style={[styles.fieldLabel, {color: theme.colors.grey2}]}>座位号（可选）</Text>
-                    <TextInput
-                        value={seatNumber}
-                        onChangeText={onSeatNumberChange}
-                        placeholder="输入座位号"
-                        placeholderTextColor={theme.colors.grey3}
-                        maxLength={24}
-                        returnKeyType="search"
-                        onSubmitEditing={onSearch}
-                        style={[styles.seatInput, {color: theme.colors.black}]}
-                    />
-                </View>
+                {isSelf ? (
+                    <View style={[styles.inlineInput, {backgroundColor: LIBRARY_COLORS.inputBackground}]}>
+                        <Text style={[styles.fieldLabel, {color: theme.colors.grey2}]}>座位号（可选）</Text>
+                        <TextInput
+                            value={seatNumber}
+                            onChangeText={value => onSeatNumberChange?.(value)}
+                            placeholder="输入座位号"
+                            placeholderTextColor={theme.colors.grey3}
+                            maxLength={24}
+                            returnKeyType="search"
+                            onSubmitEditing={onSearch}
+                            style={[styles.seatInput, {color: theme.colors.black}]}
+                        />
+                    </View>
+                ) : null}
 
                 <Button
-                    title="查询座位"
+                    title={isSelf ? "查询座位" : "查询房间"}
                     radius="md"
                     size="md"
                     loading={working}

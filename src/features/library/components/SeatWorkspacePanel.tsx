@@ -1,6 +1,6 @@
 import React from "react";
 import {StyleSheet, View} from "react-native";
-import {Button, Text, useTheme} from "@rneui/themed";
+import {Text, useTheme} from "@rneui/themed";
 import {Icon, UnCard, UnPressable} from "@/components/un-ui";
 import {Color} from "@/shared/color.ts";
 import {useSeatWorkspace} from "../hooks/useSeatWorkspace.ts";
@@ -19,11 +19,7 @@ interface SeatWorkspacePanelProps {
     onSignedOut: () => void;
 }
 
-export function SeatWorkspacePanel({
-    session,
-    onSessionExpired,
-    onSignedOut,
-}: SeatWorkspacePanelProps) {
+export function SeatWorkspacePanel({session, onSessionExpired, onSignedOut}: SeatWorkspacePanelProps) {
     const {theme} = useTheme();
     const ws = useSeatWorkspace({session, onSessionExpired, onSignedOut});
 
@@ -31,9 +27,7 @@ export function SeatWorkspacePanel({
         <View style={styles.root}>
             <View style={styles.sessionBar}>
                 <View style={styles.sessionLeft}>
-                    <View
-                        style={[styles.connectionDot, {backgroundColor: theme.colors.success}]}
-                    />
+                    <View style={[styles.connectionDot, {backgroundColor: theme.colors.success}]} />
                     <Text style={[styles.sessionText, {color: theme.colors.grey2}]}>已连接</Text>
                 </View>
                 <View style={styles.sessionActions}>
@@ -71,9 +65,7 @@ export function SeatWorkspacePanel({
                                     style={[
                                         styles.viewTabLabel,
                                         {
-                                            color: active
-                                                ? LIBRARY_COLORS.accentText
-                                                : theme.colors.grey2,
+                                            color: active ? LIBRARY_COLORS.accentText : theme.colors.grey2,
                                             fontWeight: active ? "700" : "500",
                                         },
                                     ]}>
@@ -83,9 +75,7 @@ export function SeatWorkspacePanel({
                                     style={[
                                         styles.viewTabIndicator,
                                         {
-                                            backgroundColor: active
-                                                ? LIBRARY_COLORS.accentText
-                                                : "transparent",
+                                            backgroundColor: active ? LIBRARY_COLORS.accentText : "transparent",
                                         },
                                     ]}
                                 />
@@ -124,10 +114,7 @@ export function SeatWorkspacePanel({
 
             {ws.error ? (
                 <UnCard
-                    style={[
-                        styles.bannerCard,
-                        {backgroundColor: Color(theme.colors.error).setAlpha(0.12).rgbaString},
-                    ]}>
+                    style={[styles.bannerCard, {backgroundColor: Color(theme.colors.error).setAlpha(0.12).rgbaString}]}>
                     <Text style={[styles.bannerText, {color: theme.colors.error}]}>{ws.error}</Text>
                 </UnCard>
             ) : null}
@@ -138,6 +125,7 @@ export function SeatWorkspacePanel({
                 <>
                     {ws.view === "self" ? (
                         <SeatSelfFilterForm
+                            mode="self"
                             filtersConfig={ws.filter.config}
                             values={ws.filter.values}
                             seatNumber={ws.filter.seatNumber}
@@ -148,23 +136,24 @@ export function SeatWorkspacePanel({
                         />
                     ) : null}
 
-                    {!ws.isRecords && ws.view !== "self" && ws.filter.keys.length > 0 ? (
+                    {ws.view === "map" ? (
+                        <SeatSelfFilterForm
+                            mode="map"
+                            filtersConfig={ws.filter.config}
+                            values={ws.filter.values}
+                            working={ws.working}
+                            onSelectFilter={ws.filter.select}
+                            onSearch={ws.map.findRooms}
+                        />
+                    ) : null}
+
+                    {!ws.isRecords && ws.view === "favorites" && ws.filter.keys.length > 0 ? (
                         <SeatFilterCard
                             filterKeys={ws.filter.keys}
                             filtersConfig={ws.filter.config}
                             values={ws.filter.values}
-                            onSelectFilter={ws.filter.select}>
-                            {ws.view === "map" ? (
-                                <Button
-                                    title="查看该楼层房间"
-                                    type="outline"
-                                    radius="md"
-                                    size="sm"
-                                    loading={ws.working}
-                                    onPress={ws.map.findRooms}
-                                />
-                            ) : null}
-                        </SeatFilterCard>
+                            onSelectFilter={ws.filter.select}
+                        />
                     ) : null}
 
                     {ws.view === "map" && ws.map.queried ? (
@@ -182,9 +171,7 @@ export function SeatWorkspacePanel({
                         <SeatListCard
                             key={ws.view}
                             title={ws.view === "favorites" ? "常用座位" : "查询结果"}
-                            emptyText={
-                                ws.view === "favorites" ? "暂无常用座位" : "没有符合条件的座位"
-                            }
+                            emptyText={ws.view === "favorites" ? "暂无常用座位" : "没有符合条件的座位"}
                             seats={ws.seats.items}
                             hasMore={ws.seats.hasMore}
                             working={ws.working}
