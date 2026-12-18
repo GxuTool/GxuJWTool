@@ -21,6 +21,17 @@ export const WORKSPACE_FILTER_LABELS: Record<string, string> = {
     window: "靠窗",
 };
 
+/** 座位工作台的去框化浅色画布、纯白卡片、浅灰输入框与轻量强调色。 */
+export const LIBRARY_COLORS = {
+    pageBackground: "#F6F8FB",
+    cardBackground: "#FFFFFF",
+    inputBackground: "#F2F4F7",
+    accentText: "#245B8F",
+    accentSoft: "#E8F2FD",
+    mutedTrack: "#D9DEE7",
+    divider: "#E4E9F0",
+} as const;
+
 export interface SeatOccupancySummary {
     total: number | null;
     ratePercent: number | null;
