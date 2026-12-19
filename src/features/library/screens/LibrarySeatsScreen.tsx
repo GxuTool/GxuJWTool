@@ -8,6 +8,7 @@ import {SeatAreasPanel} from "../components/SeatAreasPanel.tsx";
 import {SeatLoginPanel} from "../components/SeatLoginPanel.tsx";
 import {SeatWorkspacePanel} from "../components/SeatWorkspacePanel.tsx";
 import {useSeatSessionStore} from "../store/useSeatSessionStore.ts";
+import {LIBRARY_COLORS} from "../utils/libraryHelpers.ts";
 
 type SeatTab = "areas" | "booking";
 
@@ -104,6 +105,7 @@ export function LibrarySeatsScreen() {
 const styles = StyleSheet.create({
     root: {
         flex: 1,
+        backgroundColor: LIBRARY_COLORS.pageBackground,
     },
     tabWrap: {
         paddingHorizontal: 14,
