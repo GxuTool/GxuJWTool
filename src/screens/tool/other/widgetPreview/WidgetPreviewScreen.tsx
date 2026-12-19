@@ -42,8 +42,8 @@ export function WidgetPreviewScreen() {
                 <Text style={styles.text}>课程表小组件预览</Text>
                 <Text style={styles.text}>
                     {data.next
-                        ? `下一节：${data.next.name} · ${data.next.date} ${data.next.beginTime}`
-                        : "当前学期没有后续课程"}
+                        ? `${data.next.isExam ? "下场考试" : "下一节"}：${data.next.name} · ${data.next.date} ${data.next.beginTime}`
+                        : "当前学期没有后续课程或考试"}
                 </Text>
             </ScrollView>
         </View>
