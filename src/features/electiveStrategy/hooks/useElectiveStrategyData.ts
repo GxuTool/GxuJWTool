@@ -1,10 +1,11 @@
 import {useEffect, useMemo, useState} from "react";
-import {useJwAccount} from "@/core/auth/Jw/hooks/useJwAccount.ts";
+
 import {userProfileRepo} from "@/core/repo/userProfileRepo.ts";
 import {getExamScore} from "@/features/examScore/api";
 import {scoreRepo} from "@/features/examScore/repo/ScoreRepo.ts";
 import type {ScoreRepo} from "@/features/examScore/type";
 import {useSelectedCourses} from "@/features/selectedCourse/hooks/useSelectedCourses.ts";
+import {useJwAccount} from "@/core/auth/provider/Jw/hooks/useJwAccount.ts";
 
 const ALL_SELECTED_COURSES = {kind: "all"} as const;
 const DEFAULT_GRADE = 2025;

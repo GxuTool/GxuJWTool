@@ -1,12 +1,12 @@
 import React from "react";
 import TestRenderer, {act} from "react-test-renderer";
-import {useJwAccount} from "@/core/auth/Jw/hooks/useJwAccount.ts";
+import {useJwAccount} from "@/core/auth/provider/Jw/hooks/useJwAccount.ts";
 import {fetchElectiveProgress} from "../../api/progress.ts";
 import {electiveProgressRepo} from "../../repo/ElectiveProgressRepo.ts";
 import {useElectiveProgress} from "../useElectiveProgress.ts";
 import type {ElectiveProgress} from "../../schema/progress.ts";
 
-jest.mock("@/core/auth/Jw/hooks/useJwAccount.ts", () => ({useJwAccount: jest.fn()}));
+jest.mock("@/core/auth/provider/Jw/hooks/useJwAccount.ts", () => ({useJwAccount: jest.fn()}));
 jest.mock("../../api/progress.ts", () => ({fetchElectiveProgress: jest.fn()}));
 jest.mock("../../repo/ElectiveProgressRepo.ts", () => ({electiveProgressRepo: {get: jest.fn(), save: jest.fn()}}));
 
@@ -51,6 +51,7 @@ describe("服务端校选课结果状态流转", () => {
     }
     function account(username: string) {
         jest.mocked(useJwAccount).mockReturnValue({
+            account: {username, password: ""},
             username,
             password: "",
             hydrating: false,
