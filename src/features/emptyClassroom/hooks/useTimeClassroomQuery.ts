@@ -412,13 +412,14 @@ export function useTimeClassroomQuery(params: UseTimeClassroomQueryParams): Time
             })
             .then(result => {
                 if (!active || queryRequestSeq.current !== seq) return;
+                const nextResults = sortRoomAvailabilityResults(
+                    buildRoomAvailabilityResults(result.rows),
+                    sortMode,
+                    sortDirection,
+                );
                 setQueryState(current => ({
                     ...current,
-                    rawResults: sortRoomAvailabilityResults(
-                        buildRoomAvailabilityResults(result.rows),
-                        sortMode,
-                        sortDirection,
-                    ),
+                    rawResults: nextResults,
                     totalCount: result.totalCount,
                     hasMore: result.hasMore,
                 }));
@@ -545,13 +546,14 @@ export function useTimeClassroomQuery(params: UseTimeClassroomQueryParams): Time
             .then(result => {
                 if (queryRequestSeq.current !== seq) return;
                 const pageResults = buildRoomAvailabilityResults(result.rows);
+                const nextResults = sortRoomAvailabilityResults(
+                    [...rawResults, ...pageResults],
+                    sortMode,
+                    sortDirection,
+                );
                 setQueryState(current => ({
                     ...current,
-                    rawResults: sortRoomAvailabilityResults(
-                        [...current.rawResults, ...pageResults],
-                        sortMode,
-                        sortDirection,
-                    ),
+                    rawResults: nextResults,
                     hasMore: result.hasMore,
                 }));
                 pageRef.current = nextPage;
@@ -571,6 +573,7 @@ export function useTimeClassroomQuery(params: UseTimeClassroomQueryParams): Time
         debouncedFilters,
         hasMore,
         queryLoading,
+        rawResults,
         sortDirection,
         sortMode,
         term,

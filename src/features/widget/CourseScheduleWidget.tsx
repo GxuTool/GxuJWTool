@@ -27,7 +27,7 @@ function getEmptyMessage(state: WidgetScheduleData["state"]): string {
     if (state === "missingSchedule") return "请先在应用内同步课表";
     if (state === "missingStartDay") return "暂无当前学期开学日期";
     if (state === "error") return "课表读取失败，点击刷新";
-    return "本学期已无后续课程";
+    return "本学期已无后续课程或考试";
 }
 
 function formatUpdatedAt(timestamp: number): string {
@@ -54,10 +54,12 @@ export function CourseScheduleWidget({data, theme, width, height}: CourseSchedul
     if (data.today.length > 0) {
         courses = data.today;
     } else if (data.tomorrow.length > 0) {
-        displayTitle = `明日课程预告 / ${getDayOfWeek(1)}`;
+        displayTitle = `明日安排 / ${getDayOfWeek(1)}`;
         courses = data.tomorrow;
     } else if (data.next) {
-        displayTitle = `下一节课 / ${getCourseDay(data.next)}`;
+        displayTitle = data.next.isExam
+            ? `下场考试 / ${data.next.date.slice(5)} ${getCourseDay(data.next)}`
+            : `下一节课 / ${getCourseDay(data.next)}`;
         courses = [data.next];
     }
 
@@ -130,7 +132,7 @@ export function CourseScheduleWidget({data, theme, width, height}: CourseSchedul
 
                     {moreCoursesCount > 0 && !veryCompact && (
                         <TextWidget
-                            text={`...还有 ${moreCoursesCount} 节课`}
+                            text={`...还有 ${moreCoursesCount} 项安排`}
                             style={{
                                 fontSize: 12,
                                 color: isDark ? "#aaaaaa" : "#888888",
