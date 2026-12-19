@@ -54,12 +54,13 @@ const StatusDot = ({state}: {state: AuthState}) => {
                 }),
             ]),
         );
+        opacity.setValue(1);
         loop.start();
         return () => loop.stop();
     }, [pulsing, opacity]);
 
     return (
-        <Animated.View style={[styles.dotHalo, {backgroundColor: palette.bg, opacity}]}>
+        <Animated.View style={[styles.dotHalo, {backgroundColor: palette.bg, opacity: pulsing ? opacity : 1}]}>
             <View style={[styles.dotCore, {backgroundColor: palette.dot}]} />
         </Animated.View>
     );
