@@ -1,8 +1,8 @@
 import {useCallback, useEffect, useRef, useState} from "react";
-import {useJwAccount} from "@/core/auth/Jw/hooks/useJwAccount.ts";
 import {fetchElectiveProgress} from "../api/progress.ts";
 import {electiveProgressRepo} from "../repo/ElectiveProgressRepo.ts";
 import type {ElectiveProgress} from "../schema/progress.ts";
+import {useJwAccount} from "@/core/auth/provider/Jw/hooks/useJwAccount.ts";
 
 interface ProgressState {
     studentId: string;
