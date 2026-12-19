@@ -53,7 +53,7 @@ export function useSeatWorkspace({
     const viewAbortRef = useRef<AbortController | null>(null);
     const actionAbortRef = useRef<AbortController | null>(null);
 
-    const isRecords = view === "reservations" || view === "violations";
+    const isRecords = view === "reservations";
 
     const handleApiError = useCallback(
         (err: unknown) => {
@@ -264,7 +264,7 @@ export function useSeatWorkspace({
     );
 
     const loadMoreRecords = useCallback(() => {
-        if (!next || (view !== "reservations" && view !== "violations")) return;
+        if (!next || view !== "reservations") return;
         runAction(
             signal => librarySeatApi.getMoreRecords(session, view, next, signal),
             res => {
@@ -387,7 +387,7 @@ export function useSeatWorkspace({
             items: records,
             cancelIds,
             cancellingId,
-            hasMore: Boolean(next),
+            hasMore: view === "reservations" && Boolean(next),
             loadMore: loadMoreRecords,
             cancel: cancelReservation,
         },

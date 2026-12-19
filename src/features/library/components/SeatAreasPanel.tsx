@@ -265,7 +265,7 @@ export function SeatAreasPanel({onQuickBook}: SeatAreasPanelProps) {
                                                 styles.freeText,
                                                 {color: free ? theme.colors.primary : theme.colors.grey2},
                                             ]}>
-                                            {room.available === null
+                                            {room.summary.total === null || room.summary.total === 0
                                                 ? "—"
                                                 : free
                                                   ? `余 ${room.available}`

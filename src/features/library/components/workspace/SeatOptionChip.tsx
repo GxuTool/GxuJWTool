@@ -2,35 +2,45 @@ import React from "react";
 import {StyleSheet} from "react-native";
 import {Text, useTheme} from "@rneui/themed";
 import {UnPressable} from "@/components/un-ui";
-import {Color} from "@/shared/color.ts";
+import {LIBRARY_COLORS} from "../../utils/libraryHelpers.ts";
 
 interface SeatOptionChipProps {
     label: string;
     active: boolean;
     size?: "sm" | "md";
+    compact?: boolean;
+    disabled?: boolean;
     onPress: () => void;
 }
 
-export function SeatOptionChip({label, active, size = "sm", onPress}: SeatOptionChipProps) {
+export function SeatOptionChip({
+    label,
+    active,
+    size = "sm",
+    compact = false,
+    disabled = false,
+    onPress,
+}: SeatOptionChipProps) {
     const {theme} = useTheme();
     const isMd = size === "md";
 
     return (
         <UnPressable
+            disabled={disabled}
             style={[
                 isMd ? styles.chipMd : styles.chipSm,
+                compact && styles.chipCompact,
                 {
-                    backgroundColor: active
-                        ? theme.colors.primary
-                        : Color(theme.colors.grey4).setAlpha(isMd ? 0.55 : 0.5).rgbaString,
+                    backgroundColor: active ? LIBRARY_COLORS.accentSoft : LIBRARY_COLORS.inputBackground,
+                    opacity: disabled ? 0.45 : 1,
                 },
             ]}
             onPress={onPress}>
             <Text
                 style={{
-                    fontSize: isMd ? 13 : 12,
+                    fontSize: compact ? 12 : isMd ? 13 : 12,
                     fontWeight: "600",
-                    color: active ? "#fff" : theme.colors.black,
+                    color: active ? LIBRARY_COLORS.accentText : theme.colors.black,
                 }}>
                 {label}
             </Text>
@@ -48,5 +58,12 @@ const styles = StyleSheet.create({
         paddingHorizontal: 13,
         paddingVertical: 7,
         borderRadius: 999,
+    },
+    chipCompact: {
+        minHeight: 26,
+        alignItems: "center",
+        justifyContent: "center",
+        paddingHorizontal: 8,
+        paddingVertical: 4,
     },
 });

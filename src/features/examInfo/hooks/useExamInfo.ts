@@ -70,6 +70,8 @@ export function useExamInfo() {
                     updatedAt: r.updatedAt,
                 }));
                 await examInfoRepo.replaceByTerm(username, year, Number(term), items);
+                // 考试页主动刷新后，首页和桌面小组件也能读到最新安排。
+                examInfoRepo.writeCache({username, year, term: Number(term)}, res ?? [], Date.now());
                 setExams(toExamWithMeta(items));
                 return res;
             } finally {

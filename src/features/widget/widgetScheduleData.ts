@@ -1,6 +1,7 @@
 import type {Schedule} from "gxu-tool-adapters/jw";
 
-import {readPersonalSchedule} from "./widgetStore";
+import {readPersonalSchedule, readWidgetExams} from "./widgetStore";
+import type {ExamWithMeta} from "@/features/examInfo/type/exam.types";
 import {getStartDay} from "@/features/courseSchedule/stores/startDayStore.ts";
 
 const CLASS_TIMES = [
@@ -22,6 +23,7 @@ const CLASS_TIMES = [
 export type WidgetDataState = "ready" | "missingSchedule" | "missingStartDay" | "error";
 
 export interface WidgetCourse {
+    isExam?: boolean;
     name: string;
     beginTime: string;
     endTime: string;
@@ -109,32 +111,60 @@ function occurrences(schedule: Schedule, termStart: Date): WidgetCourse[] {
     });
 }
 
-/** 用 personalSchedule 和当前学期 StartDay 生成小组件需要的唯一视图数据。 */
+/** 考试按教务实际起止时间展示，不折算为课表节次。 */
+function examOccurrences(exams: ExamWithMeta[]): WidgetCourse[] {
+    return exams.flatMap(exam => {
+        const start = exam.date;
+        const endTime = exam.time.match(/-((?:[01]\d|2[0-3]):[0-5]\d)\)/)?.[1];
+        if (!start || !endTime) return [];
+        const date = start.format("YYYY-MM-DD");
+        const beginTime = start.format("HH:mm");
+        if (endTime <= beginTime || !exam.time.includes(`${date}(${beginTime}-${endTime})`)) return [];
+        return [
+            {
+                isExam: true,
+                name: exam.course,
+                beginTime,
+                endTime,
+                index: "",
+                teacher: "",
+                room: exam.classroom?.trim() || "考场待定",
+                date,
+                startsAt: start.valueOf(),
+                endsAt: atTime(start.toDate(), endTime).getTime(),
+            },
+        ];
+    });
+}
+
+/** 课程和考试共用今天、明天、下一项及定时刷新的筛选规则。 */
 export async function getWidgetSchedule(now = new Date()): Promise<WidgetScheduleData> {
     const schedule = readPersonalSchedule();
-    if (!schedule) return emptyData("missingSchedule", now);
 
     try {
         const startDay = getStartDay();
+        const exams = startDay ? examOccurrences(readWidgetExams(startDay)) : [];
+        if (!schedule && !exams.length) return emptyData("missingSchedule", now);
         const termStart = startDay ? localDate(startDay.day) : null;
-        if (!termStart) return emptyData("missingStartDay", now);
+        if (!termStart && !exams.length) return emptyData("missingStartDay", now);
 
         const nowTime = now.getTime();
         const todayKey = dateKey(now);
         const tomorrow = new Date(now);
         tomorrow.setDate(now.getDate() + 1);
         const tomorrowKey = dateKey(tomorrow);
-        const courses = occurrences(schedule, termStart).sort((a, b) => a.startsAt - b.startsAt);
-        const nextCourseEnd = courses.find(course => course.endsAt > nowTime)?.endsAt;
+        const lessons = schedule && termStart ? occurrences(schedule, termStart) : [];
+        const courses = [...exams, ...lessons].sort((a, b) => a.startsAt - b.startsAt);
+        const today = courses.filter(course => course.date === todayKey && course.endsAt > nowTime);
         const nextDay = new Date(now);
         nextDay.setHours(24, 0, 1, 0);
 
         return {
             state: "ready",
-            today: courses.filter(course => course.date === todayKey && course.endsAt > nowTime),
+            today,
             tomorrow: courses.filter(course => course.date === tomorrowKey),
             next: courses.find(course => course.startsAt > nowTime) ?? null,
-            nextRefreshAt: Math.min(nextCourseEnd ? nextCourseEnd + 1000 : Infinity, nextDay.getTime()),
+            nextRefreshAt: Math.min(nextDay.getTime(), ...today.map(item => item.endsAt + 1000)),
             refreshedAt: nowTime,
         };
     } catch (error) {

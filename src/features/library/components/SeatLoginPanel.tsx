@@ -12,9 +12,10 @@ import {useSeatSessionStore} from "../store/useSeatSessionStore.ts";
 
 interface SeatLoginPanelProps {
     notice?: string;
+    onSignedIn?: () => void;
 }
 
-export function SeatLoginPanel({notice}: SeatLoginPanelProps) {
+export function SeatLoginPanel({notice, onSignedIn}: SeatLoginPanelProps) {
     const {theme} = useTheme();
     const {createToast} = useUnToast();
     const savedAccount = useSeatSessionStore(s => s.savedAccount);
@@ -91,6 +92,7 @@ export function SeatLoginPanel({notice}: SeatLoginPanelProps) {
             setChallenge(null);
             setAnswer("");
             if (!ok) loadCaptcha();
+            else onSignedIn?.();
         }
     };
 

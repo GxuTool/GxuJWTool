@@ -6,7 +6,6 @@ export const WORKSPACE_VIEW_TABS: {value: SeatView; label: string}[] = [
     {value: "map", label: "布局选座"},
     {value: "favorites", label: "常用座位"},
     {value: "reservations", label: "我的预约"},
-    {value: "violations", label: "违约记录"},
 ];
 
 export const WORKSPACE_FILTER_LABELS: Record<string, string> = {
@@ -21,6 +20,17 @@ export const WORKSPACE_FILTER_LABELS: Record<string, string> = {
     window: "靠窗",
 };
 
+/** 座位工作台的去框化浅色画布、纯白卡片、浅灰输入框与轻量强调色。 */
+export const LIBRARY_COLORS = {
+    pageBackground: "#F6F8FB",
+    cardBackground: "#FFFFFF",
+    inputBackground: "#F2F4F7",
+    accentText: "#245B8F",
+    accentSoft: "#E8F2FD",
+    mutedTrack: "#D9DEE7",
+    divider: "#E4E9F0",
+} as const;
+
 export interface SeatOccupancySummary {
     total: number | null;
     ratePercent: number | null;
@@ -33,7 +43,7 @@ export interface HoldingStatusMeta {
     tone: "available" | "busy" | "info";
 }
 
-export type RecordStatusTone = "active" | "success" | "warn" | "error" | "muted";
+export type RecordStatusTone = "active" | "success" | "warn" | "muted";
 
 export interface ClassifiedSeatRecord {
     title: string;
@@ -57,7 +67,7 @@ export function seatOccupancySummary(
     }
     const total = available + inUse;
     if (total === 0) {
-        return {total: 0, ratePercent: 0, freePercent: 0, tone: "full"};
+        return {total: 0, ratePercent: null, freePercent: null, tone: "unknown"};
     }
     const ratePercent = Math.round((inUse / total) * 100);
     const freePercent = 100 - ratePercent;
@@ -83,7 +93,6 @@ export function holdingStatusMeta(rawStatus: string): HoldingStatusMeta {
 }
 
 const RECORD_STATUS_RULES: {pattern: RegExp; tone: RecordStatusTone}[] = [
-    {pattern: /违约|逾期|超时|未签到|黑名单/, tone: "error"},
     {pattern: /已取消|取消预约|无效|已关闭/, tone: "muted"},
     {pattern: /生效中|使用中|已签到|监督中|暂离/, tone: "active"},
     {pattern: /已预约|预约成功|待签到/, tone: "success"},

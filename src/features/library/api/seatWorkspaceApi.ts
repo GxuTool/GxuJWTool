@@ -94,7 +94,7 @@ export const librarySeatApi = {
 
     getMoreRecords(
         session: string,
-        view: "reservations" | "violations",
+        view: "reservations",
         offset: string,
         signal?: AbortSignal,
     ) {

@@ -12,9 +12,10 @@ interface CourseItemProps {
 }
 
 export function CourseItem({course, theme, compact = false, narrow = false}: CourseItemProps) {
-    const details = narrow
-        ? [course.room, course.teacher].filter(Boolean).join(" | ")
-        : [`第${course.index}节`, course.room, course.teacher].filter(Boolean).join(" | ");
+    const details =
+        narrow || course.isExam
+            ? [course.room, course.teacher].filter(Boolean).join(" | ")
+            : [`第${course.index}节`, course.room, course.teacher].filter(Boolean).join(" | ");
     const courseColor = getColorForCourse(course.name);
     const isDark = theme === "dark";
 
@@ -65,7 +66,7 @@ export function CourseItem({course, theme, compact = false, narrow = false}: Cou
 
             <FlexWidget style={{flex: 1, flexDirection: "column"}}>
                 <TextWidget
-                    text={course.name}
+                    text={course.isExam ? `[考试] ${course.name}` : course.name}
                     style={{
                         fontSize: compact ? 14 : 16,
                         fontWeight: "bold",

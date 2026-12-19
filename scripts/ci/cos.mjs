@@ -38,7 +38,10 @@ function cosConfig() {
 function presignedUrl(method, key, expires = 3600) {
     const {bucket, region, secretId, secretKey} = cosConfig();
     const host = `${bucket}.cos.${region}.myqcloud.com`;
-    const pathname = `/${encodeKey(key)}`;
+    const objectKey = key.replace(/^\/+/, "");
+    const pathname = `/${encodeKey(objectKey)}`;
+    // COS 验签使用解码后的原始路径，请求 URL 才发送 URL 编码后的路径。
+    const signPathname = `/${objectKey}`;
     const start = Math.floor(Date.now() / 1000) - 60;
     const end = start + expires;
     const keyTime = `${start};${end}`;
@@ -46,7 +49,7 @@ function presignedUrl(method, key, expires = 3600) {
     const headerList = "host";
     const headerString = `host=${encodeRfc3986(host)}`;
     const urlParamList = "";
-    const httpString = `${method.toLowerCase()}\n${pathname}\n${urlParamList}\n${headerString}\n`;
+    const httpString = `${method.toLowerCase()}\n${signPathname}\n${urlParamList}\n${headerString}\n`;
     const stringToSign = `sha1\n${keyTime}\n${sha1(httpString)}\n`;
     const signature = hmacSha1(signKey, stringToSign);
     const query = [
