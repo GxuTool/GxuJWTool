@@ -1,11 +1,10 @@
 import React, {useMemo, useState} from "react";
-import {StyleSheet, View} from "react-native";
+import {StyleSheet, Switch, View} from "react-native";
 import {Button, Text, useTheme} from "@rneui/themed";
-import {UnCard, UnPressable} from "@/components/un-ui";
+import {UnPressable} from "@/components/un-ui";
 import {Color} from "@/shared/color.ts";
 import type {SeatItem} from "../../api/types.ts";
-import {countSeatsSummary} from "../../utils/libraryHelpers.ts";
-import {SeatOptionChip} from "./SeatOptionChip.tsx";
+import {LIBRARY_COLORS, countSeatsSummary} from "../../utils/libraryHelpers.ts";
 
 interface SeatListCardProps {
     title: string;
@@ -36,16 +35,28 @@ export function SeatListCard({
     );
 
     return (
-        <UnCard style={styles.card}>
+        <View style={styles.card}>
             <View style={styles.listHead}>
                 <Text style={[styles.sectionTitle, {color: theme.colors.black}]}>
                     {title}（空闲 {summary.free} / 共 {summary.total}）
                 </Text>
-                <SeatOptionChip
-                    label="仅看空闲"
-                    active={onlyFree}
-                    onPress={() => setOnlyFree(v => !v)}
-                />
+                <View style={styles.freeToggle}>
+                    <Text
+                        style={[
+                            styles.freeLabel,
+                            {color: onlyFree ? LIBRARY_COLORS.accentText : theme.colors.grey2},
+                        ]}>
+                        仅看空闲
+                    </Text>
+                    <Switch
+                        value={onlyFree}
+                        onValueChange={setOnlyFree}
+                        trackColor={{false: LIBRARY_COLORS.mutedTrack, true: "#B7D4F0"}}
+                        thumbColor="#FFFFFF"
+                        ios_backgroundColor={LIBRARY_COLORS.mutedTrack}
+                        style={styles.freeSwitch}
+                    />
+                </View>
             </View>
 
             {visibleSeats.length === 0 ? (
@@ -56,7 +67,7 @@ export function SeatListCard({
                     const badgeColor = seat.disabled
                         ? theme.colors.grey3
                         : free
-                          ? theme.colors.primary
+                          ? LIBRARY_COLORS.accentText
                           : theme.colors.warning;
 
                     return (
@@ -124,7 +135,7 @@ export function SeatListCard({
                     onPress={onLoadMore}
                 />
             ) : null}
-        </UnCard>
+        </View>
     );
 }
 
@@ -133,12 +144,27 @@ const styles = StyleSheet.create({
         borderRadius: 14,
         padding: 14,
         gap: 12,
+        backgroundColor: LIBRARY_COLORS.cardBackground,
     },
     listHead: {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
         gap: 8,
+    },
+    freeToggle: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 5,
+    },
+    freeLabel: {
+        fontSize: 12,
+        fontWeight: "600",
+    },
+    freeSwitch: {
+        marginVertical: -6,
+        marginRight: -4,
+        transform: [{scaleX: 0.78}, {scaleY: 0.78}],
     },
     sectionTitle: {
         fontSize: 15,

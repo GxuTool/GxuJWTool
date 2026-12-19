@@ -39,8 +39,6 @@ export function SeatRecordListCard({
 
     const toneColor = (tone: RecordStatusTone) => {
         switch (tone) {
-            case "error":
-                return theme.colors.error;
             case "active":
                 return theme.colors.primary;
             case "success":

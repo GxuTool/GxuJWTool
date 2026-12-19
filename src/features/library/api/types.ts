@@ -69,7 +69,7 @@ export interface SeatChallenge {
     image: string;
 }
 
-export type SeatView = "self" | "map" | "favorites" | "reservations" | "violations";
+export type SeatView = "self" | "map" | "favorites" | "reservations";
 export type SeatBookView = "self" | "map" | "favorites";
 
 export interface SeatChoice {
